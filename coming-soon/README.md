@@ -1,12 +1,12 @@
 # The Ruvi Collection — Coming soon
 
-The one-page "Coming soon" site for **theruvicollection.in** (also at https://srujanchary02.github.io/theruvicollection/).
+The one-page "Coming soon" site at **https://theruvicollection.in** (www and the old
+srujanchary02.github.io/theruvicollection address redirect here).
 
-The source lives in the main project (`the-little-luxe/coming-soon/`) and is published here with:
+The source lives in the main project (`the-little-luxe/coming-soon/`). To publish a change, run this from that project:
 
-    git subtree push --prefix=coming-soon https://github.com/SrujanChary02/theruvicollection.git main
+    bash tools/publish-coming-soon.sh
 
-`CNAME` (theruvicollection.in) is only published by `tools/go-live-domain.sh`, after GoDaddy activates the domain.
-If it reaches this repo earlier, the github.io address starts redirecting to a domain that doesn't load yet.
+`CNAME` tells GitHub Pages to serve this repo at theruvicollection.in — keep it.
 
-The full shop (development copy) is at https://srujanchary02.github.io/the-little-luxe/
+The full shop (development copy, hidden from Google) is at https://srujanchary02.github.io/the-little-luxe/

@@ -1,5 +1,8 @@
 #!/bin/bash
 # Puts the Coming soon page on theruvicollection.in — run once GoDaddy has activated the domain.
+# DONE on 2026-11-29 (kept for reference). To update the page now, use: bash tools/publish-coming-soon.sh
+# Note: if HTTPS never gets a certificate, remove and re-add the custom domain (GitHub only requests the
+# certificate when the domain is saved while DNS already points at GitHub).
 #
 #   bash tools/go-live-domain.sh          # connect the domain on GitHub (step 1)
 #   bash tools/go-live-domain.sh https    # after DNS works: switch on the secure padlock (step 3)

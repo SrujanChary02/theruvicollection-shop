@@ -1,7 +1,10 @@
 # The Ruvi Collection
 
 Website for The Ruvi Collection — everyday accessories & jewelry.
-Live at **https://srujanchary02.github.io/the-little-luxe/**
+- **Public site:** **https://theruvicollection.in** shows a *Coming soon* page until launch. Its source is the
+  `coming-soon/` folder; publish changes with `bash tools/publish-coming-soon.sh`.
+- **Development (the full shop):** **https://srujanchary02.github.io/the-little-luxe/** — hidden from Google
+  (`noindex`) until it moves to theruvicollection.in at launch.
 
 Everything you'd normally change lives in **`products.js`**: contact details, shipping prices,
 products and reviews.
