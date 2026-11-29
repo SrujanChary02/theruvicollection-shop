@@ -27,21 +27,25 @@
       --serif: "Cormorant Garamond", Georgia, serif; --sans: "Jost", system-ui, sans-serif;
     }
     * { box-sizing: border-box; margin: 0; }
-    html, body { min-height: 100%; }
+    html { background: var(--blush); }
+    /* The page is one column: the message is centred, the footer sits at the bottom, and the gold frame
+       wraps the whole page (it scrolls with it), so text never runs into the frame lines. */
     body {
-      min-height: 100vh; min-height: 100svh; display: grid; place-items: center; overflow-x: hidden;
+      position: relative; min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; overflow-x: hidden;
+      padding: 28px 0 46px;
       font-family: var(--sans); font-weight: 300; color: var(--ink); line-height: 1.7;
-      background: radial-gradient(circle at 50% 36%, #fffaf4 0%, var(--blush) 55%, #ead6c9 100%) fixed var(--blush);
+      background: radial-gradient(circle at 50% 36%, #fffaf4 0%, var(--blush) 55%, #ead6c9 100%) var(--blush);
     }
+    @media (min-width: 700px) { body { padding: 36px 0 54px; } main { padding-top: 28px; padding-bottom: 28px; } }
     a { color: inherit; text-decoration: none; }
-    .frame { position: fixed; inset: 16px; border: 1px solid rgba(184,146,90,.45); pointer-events: none; z-index: 2; }
+    .frame { position: absolute; inset: 16px; border: 1px solid rgba(184,146,90,.45); pointer-events: none; z-index: 2; }
     .frame::after { content: ""; position: absolute; inset: 7px; border: 1px solid rgba(184,146,90,.2); }
     @media (min-width: 700px) { .frame { inset: 26px; } .frame::after { inset: 9px; } }
 
-    main { position: relative; z-index: 1; text-align: center; padding: 72px 28px 96px; max-width: 640px; }
+    main { position: relative; z-index: 1; margin: auto; text-align: center; padding: 48px 28px 40px; max-width: 640px; }
 
     /* stacked logo — every size is in em, so changing .logo's font-size scales it as one piece */
-    .logo { display: inline-flex; flex-direction: column; align-items: center; font-size: clamp(26px, 7.4vw, 44px); line-height: 1; }
+    .logo { display: inline-flex; flex-direction: column; align-items: center; font-size: clamp(24px, min(7.4vw, 4.6vh), 44px); line-height: 1; }
     .logo .gem { width: 1.7em; overflow: visible; }
     .gem .facets { fill: none; stroke: var(--gold); stroke-width: 2.6; stroke-linejoin: round; }
     .logo .the { display: flex; align-items: center; gap: .45em; margin-top: .42em; font-family: var(--serif); font-style: italic; font-weight: 500; font-size: 1.05em; color: var(--gold-dark); }
@@ -49,7 +53,7 @@
     .logo .ruvi { font-family: var(--serif); font-weight: 500; font-size: 2.6em; line-height: .86; letter-spacing: .2em; margin-right: -.2em; margin-top: .08em; }
     .logo .collection { font-family: var(--sans); font-weight: 400; font-size: .72em; letter-spacing: .52em; margin-right: -.52em; margin-top: .75em; text-transform: uppercase; white-space: nowrap; }
 
-    .soon { margin-top: 52px; font-size: .82rem; font-weight: 500; letter-spacing: .42em; margin-right: -.42em; text-transform: uppercase; color: var(--gold-text);
+    .soon { margin-top: clamp(30px, 5vh, 52px); font-size: .82rem; font-weight: 500; letter-spacing: .42em; margin-right: -.42em; text-transform: uppercase; color: var(--gold-text);
             display: flex; align-items: center; justify-content: center; gap: 16px; }
     .soon::before, .soon::after { content: ""; width: 36px; height: 1px; background: var(--gold); opacity: .7; }
     h1 { margin-top: 14px; font-family: var(--serif); font-weight: 400; font-size: clamp(2.3rem, 7vw, 3.4rem); line-height: 1.08; letter-spacing: -.01em; }
@@ -62,14 +66,13 @@
     .btn-dark:hover { background: var(--gold-dark); border-color: var(--gold-dark); }
     .btn-line { background: transparent; }
     .btn-line:hover { background: var(--ink); color: var(--ivory); }
-    .perks { margin-top: 40px; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; font-size: .72rem; font-weight: 400; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
+    .perks { margin-top: clamp(24px, 4vh, 40px); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 18px; font-size: .72rem; font-weight: 400; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
     .perks i { font-style: normal; color: var(--gold); }
-    footer { position: fixed; left: 0; right: 0; bottom: 30px; text-align: center; font-size: .72rem; letter-spacing: .12em; color: var(--muted); z-index: 1; }
-    @media (max-height: 760px), (max-width: 699px) { footer { position: static; margin-top: 40px; } main { padding-bottom: 40px; } }
+    footer { position: relative; z-index: 1; padding: 0 36px; text-align: center; font-size: .72rem; letter-spacing: .12em; line-height: 1.8; color: var(--muted); }
     a:focus-visible { outline: 2px solid var(--gold-dark); outline-offset: 3px; }
 
     /* sparkles & pearls */
-    .spark, .pearl { position: fixed; left: var(--x); top: var(--y); width: var(--s); height: var(--s); pointer-events: none; z-index: 0; }
+    .spark, .pearl { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); pointer-events: none; z-index: 0; }
     .spark { opacity: 0; animation: twinkle 4.4s ease-in-out var(--d) infinite;
       background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-14 -14 28 28'%3E%3Cpath fill='%23c9a15a' d='M0 -14 C 1.5 -3, 3 -1.5, 14 0 C 3 1.5, 1.5 3, 0 14 C -1.5 3, -3 1.5, -14 0 C -3 -1.5, -1.5 -3, 0 -14 Z'/%3E%3C/svg%3E") center / contain no-repeat; }
     .pearl { border-radius: 50%; box-shadow: 0 8px 14px rgba(122,90,44,.18); animation: bob 6s ease-in-out var(--d) infinite;
