@@ -3,4 +3,4 @@ Allow: /
 Disallow: /brand/src/
 Disallow: /admin.html
 
-Sitemap: https://srujanchary02.github.io/the-little-luxe/sitemap.xml
+Sitemap: https://theruvicollection.in/sitemap.xml

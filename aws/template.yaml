@@ -11,10 +11,10 @@ Parameters:
     Description: Sign-in page address prefix (https://<prefix>.auth.<region>.amazoncognito.com)
   SiteOrigin:
     Type: String
-    Default: https://srujanchary02.github.io
+    Default: https://admin.theruvicollection.in
   SitePath:
     Type: String
-    Default: /the-little-luxe/
+    Default: /
   IdentityProviders:
     Type: CommaDelimitedList
     Default: COGNITO

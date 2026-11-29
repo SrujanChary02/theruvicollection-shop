@@ -2,13 +2,18 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
+  <script>
+    // admin.theruvicollection.in opens the shop manager; the shop itself is still at /index.html there.
+    // (Sign-in returns to "/" with ?code=…, so only a plain visit is sent on.)
+    if (location.hostname.indexOf("admin.") === 0 && location.pathname === "/" && !location.search) location.replace("admin.html" + location.hash);
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>The Ruvi Collection — Everyday Jewelry</title>
   <meta name="description" content="The Ruvi Collection — dainty, affordable everyday jewelry: earrings, necklaces, rings, bracelets and anklets you'll never want to take off." />
   <meta name="theme-color" content="#fbf7f2" />
   <!-- Development copy of the shop: keep it out of Google until launch (remove this line when the shop moves to theruvicollection.in) -->
   <meta name="robots" content="noindex" />
-  <link rel="canonical" href="https://srujanchary02.github.io/the-little-luxe/" />
+  <link rel="canonical" href="https://theruvicollection.in/" />
 
   <!-- Icons -->
   <link rel="icon" type="image/png" href="brand/favicon.png" />
@@ -18,8 +23,8 @@
   <meta property="og:type" content="website" />
   <meta property="og:title" content="The Ruvi Collection — Everyday Jewelry" />
   <meta property="og:description" content="Dainty, affordable everyday jewelry you'll never want to take off." />
-  <meta property="og:url" content="https://srujanchary02.github.io/the-little-luxe/" />
-  <meta property="og:image" content="https://srujanchary02.github.io/the-little-luxe/brand/og-image.png" />
+  <meta property="og:url" content="https://theruvicollection.in/" />
+  <meta property="og:image" content="https://theruvicollection.in/brand/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
@@ -31,9 +36,9 @@
     "@type": "Store",
     "name": "The Ruvi Collection",
     "description": "Dainty, affordable everyday jewelry.",
-    "url": "https://srujanchary02.github.io/the-little-luxe/",
-    "logo": "https://srujanchary02.github.io/the-little-luxe/brand/logo-primary-on-light.png",
-    "image": "https://srujanchary02.github.io/the-little-luxe/brand/og-image.png",
+    "url": "https://theruvicollection.in/",
+    "logo": "https://theruvicollection.in/brand/logo-primary-on-light.png",
+    "image": "https://theruvicollection.in/brand/og-image.png",
     "sameAs": ["https://www.instagram.com/the_ruvi_collection_22/"],
     "currenciesAccepted": "INR",
     "priceRange": "₹"

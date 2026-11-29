@@ -9,6 +9,8 @@ EXPECTED_ACCOUNT="327712415896"            # never deploy anywhere else
 REGION="${REGION:-ap-south-1}"             # Mumbai — closest to customers in India
 STACK="tll-shop"
 AUTH_PREFIX="${AUTH_PREFIX:-theruvicollection}"   # sign-in page: https://<prefix>.auth.<region>.amazoncognito.com
+SITE_ORIGIN="${SITE_ORIGIN:-https://admin.theruvicollection.in}"   # where the website (and shop manager) is served
+SITE_PATH="${SITE_PATH:-/}"                                         # at launch: SITE_ORIGIN=https://theruvicollection.in
 export AWS_PROFILE="$PROFILE" AWS_REGION="$REGION" AWS_PAGER=""
 
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
@@ -31,7 +33,7 @@ aws cloudformation deploy \
   --stack-name "$STACK" \
   --template-file aws/template.yaml \
   --capabilities CAPABILITY_IAM \
-  --parameter-overrides "IdentityProviders=$PROVIDERS" "AuthDomainPrefix=$AUTH_PREFIX" \
+  --parameter-overrides "IdentityProviders=$PROVIDERS" "AuthDomainPrefix=$AUTH_PREFIX" "SiteOrigin=$SITE_ORIGIN" "SitePath=$SITE_PATH" \
   --no-fail-on-empty-changeset
 
 echo "Uploading the API code…"

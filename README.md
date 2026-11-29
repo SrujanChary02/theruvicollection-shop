@@ -3,8 +3,10 @@
 Website for The Ruvi Collection — everyday accessories & jewelry.
 - **Public site:** **https://theruvicollection.in** shows a *Coming soon* page until launch. Its source is the
   `coming-soon/` folder; publish changes with `bash tools/publish-coming-soon.sh`.
-- **Development (the full shop):** **https://srujanchary02.github.io/the-little-luxe/** — hidden from Google
-  (`noindex`) until it moves to theruvicollection.in at launch.
+- **Shop manager (owner only):** **https://admin.theruvicollection.in** — sign in with the owner's Google
+  account (theruvicollection@gmail.com).
+- **Development (the full shop):** **https://admin.theruvicollection.in/index.html** — hidden from Google
+  (`noindex`) until it moves to theruvicollection.in at launch. GitHub repo: `SrujanChary02/theruvicollection-shop`.
 
 Everything you'd normally change lives in **`products.js`**: contact details, shipping prices,
 products and reviews.
@@ -72,9 +74,9 @@ The "Kind words" section appears automatically once there's at least one.
   registrar's DNS settings add four `A` records for `@` pointing to `185.199.108.153`,
   `185.199.109.153`, `185.199.110.153`, `185.199.111.153`, and a `CNAME` record for `www`
   pointing to `srujanchary02.github.io`. Then in GitHub → repo **Settings → Pages → Custom
-  domain**, enter your domain and tick **Enforce HTTPS**. Finally, replace
-  `srujanchary02.github.io/the-little-luxe` with your domain in `index.html`, `policies.html`,
-  `sitemap.xml` and `robots.txt`.
+  domain**, enter your domain and tick **Enforce HTTPS**. (Done: the shop's addresses in `index.html`,
+  `policies.html`, `sitemap.xml` and `robots.txt` already point at theruvicollection.in.)
+  At launch, run `SITE_ORIGIN=https://theruvicollection.in bash aws/deploy.sh` so sign-in works there.
 - **Google Search:** add the site in [Google Search Console](https://search.google.com/search-console)
   and submit `sitemap.xml`. (`robots.txt` only takes effect once you're on your own domain.)
 - **Google Maps / Business Profile:** create one at [business.google.com](https://business.google.com)
