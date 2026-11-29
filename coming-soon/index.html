@@ -78,9 +78,14 @@
     /* gentle entrance, then a glint across the ruby every few seconds */
     .rise { opacity: 0; transform: translateY(16px); animation: rise .9s cubic-bezier(.2,.7,.2,1) forwards; }
     .d1 { animation-delay: .1s; } .d2 { animation-delay: .35s; } .d3 { animation-delay: .6s; } .d4 { animation-delay: .8s; } .d5 { animation-delay: 1s; } .d6 { animation-delay: 1.2s; }
-    .glint { opacity: .55; transform: translateX(-18px); animation: glint 5.5s ease-in-out 2s infinite; }
+    /* the shine starts and ends fully off the stone and fades in/out, so it never pops */
+    .glint { opacity: 0; transform: translateX(-46px); animation: glint 6s ease-in-out 2s infinite; }
     @keyframes rise { to { opacity: 1; transform: none; } }
-    @keyframes glint { 0%, 72% { transform: translateX(-18px); } 90%, 100% { transform: translateX(36px); } }
+    @keyframes glint {
+      0%, 58% { transform: translateX(-46px); opacity: 0; }
+      66%, 84% { opacity: .8; }
+      94%, 100% { transform: translateX(74px); opacity: 0; }
+    }
     @keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 50% { opacity: .95; transform: scale(1) rotate(45deg); } }
     @keyframes bob { 50% { transform: translateY(-7px); } }
     @media (prefers-reduced-motion: reduce) {
@@ -107,9 +112,10 @@
         <defs>
           <linearGradient id="ruby" x1="0" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#f1b9bd"/><stop offset=".38" stop-color="#c25a63"/><stop offset=".72" stop-color="#97303b"/><stop offset="1" stop-color="#6e1f29"/></linearGradient>
           <clipPath id="gem-clip"><path d="M22 4 H58 L76 20 L40 60 L4 20 Z"/></clipPath>
+          <linearGradient id="shine" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
         </defs>
         <path d="M22 4 H58 L76 20 L40 60 L4 20 Z" fill="url(#ruby)"/>
-        <g clip-path="url(#gem-clip)"><path class="glint" d="M30 0 h7 l-14 64 h-7 z" fill="#fff"/></g>
+        <g clip-path="url(#gem-clip)"><path class="glint" d="M26 0 h16 l-16 64 h-16 z" fill="url(#shine)"/></g>
         <path class="facets" d="M22 4 H58 L76 20 L40 60 L4 20 Z M4 20 H76 M22 4 L30 20 L40 60 M58 4 L50 20 L40 60 M30 20 L40 4 L50 20"/>
       </svg>
       <span class="the" aria-hidden="true"><span class="rule"></span>The<span class="rule"></span></span>
