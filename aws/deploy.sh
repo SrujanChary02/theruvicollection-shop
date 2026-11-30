@@ -11,6 +11,7 @@ STACK="tll-shop"
 AUTH_PREFIX="${AUTH_PREFIX:-theruvicollection}"   # sign-in page: https://<prefix>.auth.<region>.amazoncognito.com
 SITE_ORIGIN="${SITE_ORIGIN:-https://admin.theruvicollection.in}"   # where the website (and shop manager) is served
 SITE_PATH="${SITE_PATH:-/}"                                         # at launch: SITE_ORIGIN=https://theruvicollection.in
+CATALOG_PUBLIC="${CATALOG_PUBLIC:-no}"                              # at launch: CATALOG_PUBLIC=yes (product list readable by everyone)
 export AWS_PROFILE="$PROFILE" AWS_REGION="$REGION" AWS_PAGER=""
 
 ACCOUNT=$(aws sts get-caller-identity --query Account --output text)
@@ -33,7 +34,7 @@ aws cloudformation deploy \
   --stack-name "$STACK" \
   --template-file aws/template.yaml \
   --capabilities CAPABILITY_IAM \
-  --parameter-overrides "IdentityProviders=$PROVIDERS" "AuthDomainPrefix=$AUTH_PREFIX" "SiteOrigin=$SITE_ORIGIN" "SitePath=$SITE_PATH" \
+  --parameter-overrides "IdentityProviders=$PROVIDERS" "AuthDomainPrefix=$AUTH_PREFIX" "SiteOrigin=$SITE_ORIGIN" "SitePath=$SITE_PATH" "CatalogPublic=$CATALOG_PUBLIC" \
   --no-fail-on-empty-changeset
 
 echo "Uploading the API code…"

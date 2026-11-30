@@ -52,6 +52,16 @@
     c.getContext("2d").drawImage(src, 0, 0, w, h);
     return c;
   }
+  // Open a photo the way the phone shows it (an <img> applies the photo's rotation; Safari's
+  // createImageBitmap doesn't, which turned iPhone photos sideways)
+  function fileImage(file) {
+    return new Promise((ok, fail) => {
+      const img = new Image();
+      img.onload = () => ok(img);
+      img.onerror = () => { URL.revokeObjectURL(img.src); fail(new Error("bad photo")); };
+      img.src = URL.createObjectURL(file);
+    });
+  }
   // Crop away see-through edges
   function trim(c) {
     const { width: w, height: h } = c, d = c.getContext("2d").getImageData(0, 0, w, h).data;
@@ -105,6 +115,9 @@
   }
 
   // ---------- where each piece goes ----------
+  // Necklace: its top (where the chain goes round the neck) sits this far below the chin, in face heights,
+  // and it's this wide, in face widths
+  const NECK = { drop: 0.1, width: 1.0 };
   // Returns a list of {img, x, y, w, angle, anchor} in source-picture pixels.
   // anchor "top" = the top-middle of the picture sits on (x, y) (earrings, necklaces); otherwise its centre does.
   function place(type, lm, W, H, view) {
@@ -126,8 +139,8 @@
         if (turn < 0.78) out.push({ side: 1, x: right.x, y: right.y, h, angle: roll * 0.3, anchor: "top" });
       } else {
         // necklace: hangs from the base of the neck, below the chin
-        const at = move(chin, view.dx * fw, fh * 0.18 + view.dy * fw);
-        out.push({ side: 0, x: at.x, y: at.y, w: fw * 1.25 * k, angle: roll * 0.5, anchor: "top" });
+        const at = move(chin, view.dx * fw, fh * NECK.drop + view.dy * fw);
+        out.push({ side: 0, x: at.x, y: at.y, w: fw * NECK.width * k, angle: roll * 0.5, anchor: "top" });
       }
       return { pieces: out, unit: fw };
     }
@@ -264,9 +277,10 @@
       msg("This browser can't use the camera here — tap “Use a photo” instead."); return;
     }
     msg("Starting the camera…");
+    const upright = innerHeight > innerWidth;
     stopCamera();
     try {
-      s.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: s.facing, width: { ideal: 1280 }, height: { ideal: 960 } } });
+      s.stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: s.facing, width: { ideal: upright ? 720 : 1280 }, height: { ideal: upright ? 1280 : 720 } } });
     } catch (e) {
       msg(e && e.name === "NotAllowedError"
         ? "The camera is blocked. Allow it in your browser's settings, or tap “Use a photo” instead."
@@ -312,11 +326,12 @@
     const s = state;
     stopCamera();
     msg("Getting the try-on ready…");
-    let bmp;
-    try { bmp = await createImageBitmap(file, { imageOrientation: "from-image" }); }
+    let img;
+    try { img = await fileImage(file); }
     catch { msg("Couldn't open that photo — try a JPG or PNG."); return; }
-    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-    const c = toCanvas(bmp, Math.round(bmp.width * k), Math.round(bmp.height * k));
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = toCanvas(img, Math.round(img.naturalWidth * k), Math.round(img.naturalHeight * k));
+    URL.revokeObjectURL(img.src);
     s.source = "photo";
     s.frame = c;
     s.smooth = null;
@@ -368,6 +383,11 @@
     const { pieces, unit } = place(s.type, s.result, W, H, s.view);
     s.unit = unit;
     const list = smooth(s, pieces);
+    const low = list.some((p) => {
+      const a = s.art[0], h = p.h != null ? p.h : p.w * (a.height / a.width);
+      return (p.anchor === "top" ? p.y + h * 0.8 : p.y + h * 0.3) > H;
+    });
+    if (low) msg(s.source === "camera" ? "Hold the phone a little further away so your neck shows." : "This photo doesn't show enough of your neck — try one taken from a little further away.");
     list.forEach((q) => {
       const p = { ...q, x: mirrored ? W - q.x : q.x, angle: mirrored ? -q.angle : q.angle };
       // earrings: the left earring of the pair photo goes on the ear shown on the left of the screen

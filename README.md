@@ -76,7 +76,8 @@ The "Kind words" section appears automatically once there's at least one.
   pointing to `srujanchary02.github.io`. Then in GitHub → repo **Settings → Pages → Custom
   domain**, enter your domain and tick **Enforce HTTPS**. (Done: the shop's addresses in `index.html`,
   `policies.html`, `sitemap.xml` and `robots.txt` already point at theruvicollection.in.)
-  At launch, run `SITE_ORIGIN=https://theruvicollection.in bash aws/deploy.sh` so sign-in works there.
+  At launch, run `SITE_ORIGIN=https://theruvicollection.in CATALOG_PUBLIC=yes bash aws/deploy.sh` so sign-in works
+  there and the product list becomes public (until then only the signed-in owner can see the shop and its products).
 - **Google Search:** add the site in [Google Search Console](https://search.google.com/search-console)
   and submit `sitemap.xml`. (`robots.txt` only takes effect once you're on your own domain.)
 - **Google Maps / Business Profile:** create one at [business.google.com](https://business.google.com)

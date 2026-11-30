@@ -175,9 +175,19 @@
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !editor.hidden) closeEditor(); });
 
+  // Open a photo the way the phone shows it: an <img> applies the photo's rotation (EXIF), while
+  // Safari's createImageBitmap ignores it and turned iPhone photos sideways. width/height = upright size.
+  function fileImage(file) {
+    return new Promise((ok, fail) => {
+      const img = new Image();
+      img.onload = () => { img.width = img.naturalWidth; img.height = img.naturalHeight; ok(img); setTimeout(() => URL.revokeObjectURL(img.src), 60000); };
+      img.onerror = () => { URL.revokeObjectURL(img.src); fail(new Error("bad photo")); };
+      img.src = URL.createObjectURL(file);
+    });
+  }
   // Shrink phone photos before uploading (max 1600px, JPEG) so the shop stays fast
   async function shrink(file) {
-    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
+    const bmp = await fileImage(file).catch(() => null);
     if (!bmp) throw new Error(`Couldn't read ${file.name} — try a JPG or PNG.`);
     const scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas");
@@ -360,7 +370,7 @@
     const file = e.target.files[0];
     e.target.value = "";
     if (!file) return;
-    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
+    const bmp = await fileImage(file).catch(() => null);
     if (!bmp) return tryStatus(`Couldn't read ${file.name} — try a PNG or JPG.`);
     const k = Math.min(1, 1100 / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas");

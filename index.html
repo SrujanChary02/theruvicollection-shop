@@ -6,7 +6,10 @@
     // admin.theruvicollection.in opens the shop manager; the shop itself is still at /index.html there.
     // (Sign-in returns to "/" with ?code=…, so only a plain visit is sent on.)
     if (location.hostname.indexOf("admin.") === 0 && location.pathname === "/" && !location.search) location.replace("admin.html" + location.hash);
+    // Until launch the shop there is private: hidden until app.js confirms the owner is signed in.
+    if (location.hostname.indexOf("admin.") === 0) document.documentElement.classList.add("owner-only");
   </script>
+  <style>.owner-only body { visibility: hidden; }</style>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>The Ruvi Collection — Everyday Jewelry</title>
   <meta name="description" content="The Ruvi Collection — dainty, affordable everyday jewelry: earrings, necklaces, rings, bracelets and anklets you'll never want to take off." />

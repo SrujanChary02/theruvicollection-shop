@@ -21,6 +21,16 @@ Parameters:
     Description: >
       Sign-in options for the website, e.g. COGNITO,Google. Social providers are added (with their secret) in the
       Cognito console first; aws/deploy.sh fills this in automatically from whatever exists.
+  CatalogPublic:
+    Type: String
+    Default: "no"
+    AllowedValues: ["yes", "no"]
+    Description: >
+      "no" until launch: the product list on the photo server is blocked, so only the owner (through the API)
+      can see products. Set "yes" when the shop opens to everyone.
+
+Conditions:
+  CatalogIsPrivate: !Equals [!Ref CatalogPublic, "no"]
 
 Resources:
   # ---------- Customers & sign-in ----------
@@ -184,6 +194,24 @@ Resources:
           return response;
         }
 
+  # Before launch: nobody can read the product list from the photo server (photos have unguessable names).
+  CatalogPrivateFunction:
+    Type: AWS::CloudFront::Function
+    Condition: CatalogIsPrivate
+    Properties:
+      Name: !Sub "${AWS::StackName}-catalog-private"
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Product list is private until the shop launches
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          if (event.request.uri.indexOf('/catalog/') === 0) {
+            return { statusCode: 403, statusDescription: 'Forbidden' };
+          }
+          return event.request;
+        }
+
   MediaCDN:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -207,6 +235,11 @@ Resources:
           FunctionAssociations:
             - EventType: viewer-response
               FunctionARN: !GetAtt MediaCorsFunction.FunctionMetadata.FunctionARN
+            - !If
+              - CatalogIsPrivate
+              - EventType: viewer-request
+                FunctionARN: !GetAtt CatalogPrivateFunction.FunctionMetadata.FunctionARN
+              - !Ref AWS::NoValue
 
   MediaBucketPolicy:
     Type: AWS::S3::BucketPolicy

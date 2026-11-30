@@ -10,6 +10,19 @@ window.TLL = { ready: new Promise((r) => (markReady = r)) };
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const root = document.documentElement;
 
+  // ---------- private preview (admin.theruvicollection.in, before launch) ----------
+  // Only the signed-in owner may look; everyone else is sent to the sign-in page, and the
+  // products come from the owner-only API instead of the public photo server.
+  let ownerApi = null;
+  if (root.classList.contains("owner-only")) {
+    const A = window.TLLAuth;
+    if (A && A.enabled) await A.ready;
+    const u = A && A.enabled ? A.user() : null;
+    if (!u || !u.admin) { location.replace("admin.html"); return; }
+    ownerApi = A;
+    root.classList.remove("owner-only");
+  }
+
   // ---------- helpers ----------
   // Escape text so product names like  Pearl "Drop" <Hoops>  can't break the page
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -100,6 +113,16 @@ window.TLL = { ready: new Promise((r) => (markReady = r)) };
     try { return await fetch(url, { cache, signal: ctl.signal }); } finally { clearTimeout(t); }
   }
   async function loadProducts() {
+    if (ownerApi) {
+      try {
+        const list = (await ownerApi.api("/admin/products")).products || [];
+        if (list.length) return list;
+      } catch (e) {
+        if (e.status === 401 || e.status === 403) { location.replace("admin.html"); return []; }
+        console.warn("[The Ruvi Collection] Couldn't load the products.", e);
+      }
+      return window.PRODUCTS || [];
+    }
     if (AWS.cdnUrl) {
       // Loaded as a script (not fetch) so no CORS headers are needed — see aws/api/index.mjs
       const list = await new Promise((done) => {
