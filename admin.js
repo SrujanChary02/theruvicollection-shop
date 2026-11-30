@@ -215,7 +215,7 @@
       img.crossOrigin = "anonymous"; // so the picture can be edited (the photo server allows this)
       img.onload = () => ok(img);
       img.onerror = () => fail(new Error("Couldn't open that photo for editing."));
-      img.src = /^https?:/.test(src) ? src + (src.includes("?") ? "&" : "?") + "edit" : src;
+      img.src = /^https?:/.test(src) ? src + (src.includes("?") ? "&" : "?") + "cut" : src;
     });
   }
   // The most common colours around the photo's edges = the background

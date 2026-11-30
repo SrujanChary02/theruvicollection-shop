@@ -166,6 +166,24 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
+  # Lets the website (and the shop manager's try-on cut-out tool) read photos in code.
+  # A function, not a response headers policy: AWS's managed SimpleCORS policy leaves the header out
+  # when Chrome sends its "priority" header, and CORS headers can't be set as custom policy headers.
+  MediaCorsFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub "${AWS::StackName}-media-cors"
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Photos and product list can be read by any website
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var response = event.response;
+          response.headers['access-control-allow-origin'] = { value: '*' };
+          return response;
+        }
+
   MediaCDN:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -186,7 +204,9 @@ Resources:
           CachedMethods: [GET, HEAD]
           Compress: true
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6          # Managed-CachingOptimized
-          ResponseHeadersPolicyId: 60669652-455b-4ae9-85a4-c4c02393f86c # Managed-SimpleCORS
+          FunctionAssociations:
+            - EventType: viewer-response
+              FunctionARN: !GetAtt MediaCorsFunction.FunctionMetadata.FunctionARN
 
   MediaBucketPolicy:
     Type: AWS::S3::BucketPolicy
