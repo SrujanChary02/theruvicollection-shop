@@ -86,6 +86,7 @@
           <span class="admin-actions">
             <button type="button" class="icon-mini" data-move="-1" data-i="${i}" aria-label="Move ${esc(p.name)} up" ${i === 0 ? "disabled" : ""}>↑</button>
             <button type="button" class="icon-mini" data-move="1" data-i="${i}" aria-label="Move ${esc(p.name)} down" ${i === products.length - 1 ? "disabled" : ""}>↓</button>
+            ${canTryOn(p) ? `<button type="button" class="btn btn-line btn-sm" data-try="${i}">Try on</button>` : ""}
             <button type="button" class="btn btn-line btn-sm" data-edit="${i}">Edit</button>
             <button type="button" class="link-btn small" data-delete="${i}">Delete</button>
           </span>
@@ -108,9 +109,23 @@
     saveTimer = setTimeout(run, 600);
   }
 
+  // "Try on" — the same try-on customers get (tryon.js, loaded on first use)
+  const canTryOn = (p) => !!p.tryOn && /ear|jhumk|stud|hoop|bali|neck|chain|pendant|choker|haram|mala|locket|brace|bangle|kada|cuff|wrist|ring/i.test(p.category || "");
+  let tryOnScript = null;
+  const loadTryOn = () => tryOnScript || (tryOnScript = new Promise((done, fail) => {
+    const s = document.createElement("script");
+    s.src = "tryon.js";
+    s.onload = done;
+    s.onerror = () => { tryOnScript = null; fail(new Error("Couldn't load the try-on. Please check your connection.")); };
+    document.head.appendChild(s);
+  }));
+  const openTryOn = (p, btn) => loadTryOn().then(() => window.RuviTryOn.open(p, btn)).catch((err) => toast(err.message));
+
   $("#tab-products").addEventListener("click", (e) => {
     const t = e.target;
     if (t.closest("#add")) return openEditor(-1);
+    const tr = t.closest("[data-try]");
+    if (tr) return openTryOn(products[Number(tr.dataset.try)], tr);
     if (t.closest("#import")) {
       products = (window.PRODUCTS || []).map((p) => ({ ...p, id: String(p.id), images: p.images || (p.image ? [p.image] : []) }));
       renderProducts(); save(true); return;
@@ -217,6 +232,7 @@
   function renderTryOn() {
     $("#tryon-thumb").innerHTML = tryOn ? `<img src="${esc(tryOn)}" alt="Try-on picture" />` : '<span class="muted">No try-on picture yet</span>';
     $("#tryon-remove").hidden = !tryOn;
+    $("#tryon-test").hidden = !tryOn;
   }
   const tryStatus = (t) => ($("#tryon-status").textContent = t);
   function loadEditable(src) {
@@ -381,6 +397,11 @@
     try { tryOn = await uploadCutout(c); renderTryOn(); tryStatus("Try-on picture added ✓ — remember to save the product."); }
     catch (err) { tryStatus(err.message); }
     uploading--;
+  });
+  $("#tryon-test").addEventListener("click", (e) => {
+    const p = { name: form.name.value.trim() || "This piece", category: form.category.value.trim(), tryOn };
+    if (!canTryOn(p)) return tryStatus("Try-on works for earrings, necklaces, rings and bracelets — set the category first.");
+    openTryOn(p, e.currentTarget);
   });
   $("#tryon-remove").addEventListener("click", () => { tryOn = ""; renderTryOn(); tryStatus("Try-on picture removed — save the product to update the shop."); });
   $("#cutout-strength").addEventListener("input", applyCut);
