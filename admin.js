@@ -157,6 +157,9 @@
     form.isNew.checked = !!p.isNew; form.soldOut.checked = !!p.soldOut;
     photos = [...(p.images || [])];
     renderPhotos();
+    tryOn = p.tryOn || ""; cut = null;
+    renderTryOn();
+    $("#cutout").hidden = true; $("#tryon-status").textContent = "";
     $("#editor-error").textContent = ""; $("#photo-status").textContent = "";
     editor.hidden = false;
     document.documentElement.style.overflow = "hidden";
@@ -197,10 +200,263 @@
     $("#photo-status").textContent = `${files.length} photo${files.length === 1 ? "" : "s"} added ✓`;
   });
 
+  // ---------- try-on picture: the piece on a see-through background ----------
+  // Made here in the browser from a product photo: the background colours (read from the photo's
+  // edges, plus any spot the owner taps) are made see-through, and stray specks are cleaned up.
+  let tryOn = "", cut = null;
+  function renderTryOn() {
+    $("#tryon-thumb").innerHTML = tryOn ? `<img src="${esc(tryOn)}" alt="Try-on picture" />` : '<span class="muted">No try-on picture yet</span>';
+    $("#tryon-remove").hidden = !tryOn;
+  }
+  const tryStatus = (t) => ($("#tryon-status").textContent = t);
+  function loadEditable(src) {
+    return new Promise((ok, fail) => {
+      const img = new Image();
+      img.crossOrigin = "anonymous"; // so the picture can be edited (the photo server allows this)
+      img.onload = () => ok(img);
+      img.onerror = () => fail(new Error("Couldn't open that photo for editing."));
+      img.src = /^https?:/.test(src) ? src + (src.includes("?") ? "&" : "?") + "edit" : src;
+    });
+  }
+  // The most common colours around the photo's edges = the background
+  function edgeColours(img) {
+    const { width: w, height: h, data: d } = img, buckets = new Map();
+    let total = 0;
+    const add = (x, y) => {
+      const i = (y * w + x) * 4, key = (d[i] >> 5) << 6 | (d[i + 1] >> 5) << 3 | (d[i + 2] >> 5);
+      const b = buckets.get(key) || { n: 0, r: 0, g: 0, b: 0 };
+      b.n++; b.r += d[i]; b.g += d[i + 1]; b.b += d[i + 2]; buckets.set(key, b); total++;
+    };
+    for (let x = 0; x < w; x += 3) { add(x, 0); add(x, h - 1); add(x, 1); add(x, h - 2); }
+    for (let y = 0; y < h; y += 3) { add(0, y); add(w - 1, y); add(1, y); add(w - 2, y); }
+    return [...buckets.values()].sort((a, b) => b.n - a.n).filter((b) => b.n / total > 0.06).slice(0, 4)
+      .map((b) => [b.r / b.n, b.g / b.n, b.b / b.n]);
+  }
+  function startCutout(source) {
+    const w0 = source.naturalWidth || source.width, h0 = source.naturalHeight || source.height;
+    const k = Math.min(1, 1100 / Math.max(w0, h0));
+    const c = $("#cutout-canvas");
+    c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.drawImage(source, 0, 0, c.width, c.height);
+    let orig;
+    try { orig = ctx.getImageData(0, 0, c.width, c.height); }
+    catch { tryStatus("Couldn't edit this photo here — try “Upload a cut-out” with the photo from your phone."); return; }
+    cut = { c, ctx, orig, keys: edgeColours(orig), taps: [], erased: new Uint8Array(c.width * c.height), history: [] };
+    setEraser(false);
+    $("#cutout").hidden = false;
+    applyCut();
+    tryStatus("");
+    $("#cutout").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  let cutFrame = 0, cutDirty = false;
+  function applyCut() { // redraw on the next frame (sliders fire many times a second)
+    cutDirty = true;
+    cancelAnimationFrame(cutFrame);
+    cutFrame = requestAnimationFrame(renderCut);
+  }
+  function renderCut() {
+    cancelAnimationFrame(cutFrame);
+    if (!cut || !cutDirty) return;
+    cutDirty = false;
+    {
+      const { orig, ctx } = cut, w = orig.width, h = orig.height, n = w * h;
+      const keys = [...cut.keys, ...cut.taps.map((t) => t.rgb)], tol = Number($("#cutout-strength").value), soft = 16, lim = tol + soft;
+      const dark = keys.map((k) => 0.3 * k[0] + 0.59 * k[1] + 0.11 * k[2] < 70); // dark velvet etc.
+      const src = orig.data, out = new ImageData(new Uint8ClampedArray(src), w, h), d = out.data;
+      const near = new Float32Array(n), nearDark = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const r = src[i * 4], g = src[i * 4 + 1], b = src[i * 4 + 2];
+        let m = Infinity, md = Infinity;
+        for (let j = 0; j < keys.length; j++) {
+          const dr = r - keys[j][0], dg = g - keys[j][1], db = b - keys[j][2];
+          const dd = Math.sqrt(2 * dr * dr + 4 * dg * dg + 3 * db * db) / 3;
+          if (dd < m) m = dd;
+          if (dark[j] && dd < md) md = dd;
+        }
+        near[i] = m; nearDark[i] = md;
+      }
+      // Background = colours like the background that connect to the photo's edge or to a spot the owner tapped
+      // (so a light chain next to a light wall isn't removed), plus dark backdrop showing through gaps.
+      const bg = new Uint8Array(n), queue = new Int32Array(n);
+      let qh = 0, qt = 0;
+      const seed = (i) => { if (!bg[i] && near[i] < tol) { bg[i] = 1; queue[qt++] = i; } };
+      for (let x = 0; x < w; x++) { seed(x); seed(n - w + x); }
+      for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
+      cut.taps.forEach((t) => seed(t.y * w + t.x));
+      while (qh < qt) {
+        const q = queue[qh++], x = q % w;
+        if (x > 0) seed(q - 1);
+        if (x < w - 1) seed(q + 1);
+        if (q >= w) seed(q - w);
+        if (q < n - w) seed(q + w);
+      }
+      const ramp = (v) => (v <= tol ? 0 : v >= lim ? 1 : (v - tol) / soft);
+      const alpha = new Uint8Array(n);
+      const touchesBg = (i) => { const x = i % w; return (x > 0 && bg[i - 1]) || (x < w - 1 && bg[i + 1]) || (i >= w && bg[i - w]) || (i < n - w && bg[i + w]); };
+      for (let i = 0; i < n; i++) {
+        // the background itself is clear; its outline fades softly into the piece
+        const edge = bg[i] ? 0 : near[i] < lim && touchesBg(i) ? ramp(near[i]) : 1;
+        alpha[i] = cut.erased[i] ? 0 : Math.round(Math.min(edge, ramp(nearDark[i])) * src[i * 4 + 3]);
+      }
+      // drop dust and specks: keep only pieces that are a reasonable size next to the biggest one
+      const label = new Int32Array(n), sizes = [0], stack = [];
+      for (let i = 0; i < n; i++) {
+        if (alpha[i] < 128 || label[i]) continue;
+        const id = sizes.length; let size = 0;
+        label[i] = id; stack.push(i);
+        while (stack.length) {
+          const q = stack.pop(); size++;
+          const x = q % w;
+          if (x > 0 && alpha[q - 1] >= 128 && !label[q - 1]) { label[q - 1] = id; stack.push(q - 1); }
+          if (x < w - 1 && alpha[q + 1] >= 128 && !label[q + 1]) { label[q + 1] = id; stack.push(q + 1); }
+          if (q >= w && alpha[q - w] >= 128 && !label[q - w]) { label[q - w] = id; stack.push(q - w); }
+          if (q < n - w && alpha[q + w] >= 128 && !label[q + w]) { label[q + w] = id; stack.push(q + w); }
+        }
+        sizes.push(size);
+      }
+      const min = Math.max(30, Math.max(...sizes) * 0.004);
+      const big = (q) => q >= 0 && q < n && label[q] && sizes[label[q]] >= min;
+      for (let i = 0; i < n; i++) {
+        const x = i % w;
+        // soft edge pixels belong to the piece they touch
+        const keep = label[i] ? sizes[label[i]] >= min : alpha[i] > 0 && (big(x > 0 ? i - 1 : -1) || big(x < w - 1 ? i + 1 : -1) || big(i - w) || big(i + w));
+        d[i * 4 + 3] = keep ? alpha[i] : 0;
+      }
+      ctx.putImageData(out, 0, 0);
+    }
+  }
+  // Crop to the piece, keep it under 1000px, and upload it as a see-through picture
+  async function uploadCutout(canvas) {
+    const { width: w, height: h } = canvas, d = canvas.getContext("2d").getImageData(0, 0, w, h).data;
+    let x0 = w, y0 = h, x1 = -1, y1 = -1;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 12) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 < 0) throw new Error("Nothing is left — lower the strength or tap “Undo”.");
+    const pad = Math.round(Math.max(x1 - x0, y1 - y0) * 0.02);
+    x0 = Math.max(0, x0 - pad); y0 = Math.max(0, y0 - pad); x1 = Math.min(w - 1, x1 + pad); y1 = Math.min(h - 1, y1 + pad);
+    const k = Math.min(1, 1000 / Math.max(x1 - x0 + 1, y1 - y0 + 1));
+    const o = document.createElement("canvas");
+    o.width = Math.round((x1 - x0 + 1) * k); o.height = Math.round((y1 - y0 + 1) * k);
+    o.getContext("2d").drawImage(canvas, x0, y0, x1 - x0 + 1, y1 - y0 + 1, 0, 0, o.width, o.height);
+    let url = o.toDataURL("image/webp", 0.92), type = "image/webp";
+    if (!url.startsWith("data:image/webp")) { url = o.toDataURL("image/png"); type = "image/png"; }
+    const { url: saved } = await A.api("/admin/photos", { method: "POST", body: { type, data: url.split(",")[1] } });
+    return saved;
+  }
+  const seeThrough = (c) => { // does a picture already have a see-through background?
+    const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let clear = 0, n = 0;
+    for (let i = 3; i < d.length; i += 4 * 7) { n++; if (d[i] < 250) clear++; }
+    return clear / n > 0.05;
+  };
+
+  $("#tryon-make").addEventListener("click", async () => {
+    if (!photos[0]) return tryStatus("Add a photo first, then cut it out.");
+    tryStatus("Opening the photo…");
+    try { startCutout(await loadEditable(photos[0])); } catch (err) { tryStatus(err.message); }
+  });
+  $("#tryon-input").addEventListener("change", async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
+    if (!bmp) return tryStatus(`Couldn't read ${file.name} — try a PNG or JPG.`);
+    const k = Math.min(1, 1100 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas");
+    c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    if (!seeThrough(c)) { startCutout(c); tryStatus("This picture still has a background — tap it to remove it, then “Use this”."); return; }
+    uploading++; tryStatus("Uploading the try-on picture…");
+    try { tryOn = await uploadCutout(c); renderTryOn(); tryStatus("Try-on picture added ✓ — remember to save the product."); }
+    catch (err) { tryStatus(err.message); }
+    uploading--;
+  });
+  $("#tryon-remove").addEventListener("click", () => { tryOn = ""; renderTryOn(); tryStatus("Try-on picture removed — save the product to update the shop."); });
+  $("#cutout-strength").addEventListener("input", applyCut);
+  // Eraser: rub out anything the tap can't catch (shown instantly, worked into the cut-out on release)
+  let erasing = false, stroke = null;
+  function setEraser(on) {
+    erasing = on;
+    $("#cutout-eraser").setAttribute("aria-pressed", String(on));
+    $("#cutout-wand").setAttribute("aria-pressed", String(!on));
+    $("#cutout").classList.toggle("erasing", on);
+    $("#cutout-help").textContent = on
+      ? "Rub over anything that isn't the jewelry to erase it."
+      : "Tap any background that's still showing to remove it. Only the jewelry should be left on the checks.";
+  }
+  $("#cutout-wand").addEventListener("click", () => setEraser(false));
+  $("#cutout-eraser").addEventListener("click", () => setEraser(true));
+  const canvasPoint = (e) => {
+    const r = cut.c.getBoundingClientRect();
+    return { x: ((e.clientX - r.left) / r.width) * cut.c.width, y: ((e.clientY - r.top) / r.height) * cut.c.height };
+  };
+  function eraseAt(pt) {
+    const { c, ctx, erased } = cut, rad = Math.max(6, Math.round(Math.max(c.width, c.height) * 0.018));
+    const from = stroke.last || pt, steps = Math.max(1, Math.ceil(Math.hypot(pt.x - from.x, pt.y - from.y) / (rad / 2)));
+    ctx.save(); ctx.globalCompositeOperation = "destination-out";
+    for (let k = 1; k <= steps; k++) {
+      const cx = from.x + ((pt.x - from.x) * k) / steps, cy = from.y + ((pt.y - from.y) * k) / steps;
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.fill();
+      for (let y = Math.max(0, Math.floor(cy - rad)); y <= Math.min(c.height - 1, Math.ceil(cy + rad)); y++)
+        for (let x = Math.max(0, Math.floor(cx - rad)); x <= Math.min(c.width - 1, Math.ceil(cx + rad)); x++)
+          if ((x - cx) ** 2 + (y - cy) ** 2 <= rad * rad) erased[y * c.width + x] = 1;
+    }
+    ctx.restore();
+    stroke.last = pt;
+  }
+  $("#cutout-canvas").addEventListener("pointerdown", (e) => {
+    if (!cut || !erasing) return;
+    e.preventDefault();
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+    stroke = { last: null };
+    renderCut();
+    cut.history.push({ erased: cut.erased.slice() });
+    eraseAt(canvasPoint(e));
+  });
+  $("#cutout-canvas").addEventListener("pointermove", (e) => { if (cut && stroke) eraseAt(canvasPoint(e)); });
+  const endStroke = () => { if (stroke) { stroke = null; applyCut(); } };
+  $("#cutout-canvas").addEventListener("pointerup", endStroke);
+  $("#cutout-canvas").addEventListener("pointercancel", endStroke);
+  $("#cutout-canvas").addEventListener("click", (e) => {
+    if (!cut || erasing) return;
+    const r = cut.c.getBoundingClientRect();
+    const x = Math.floor(((e.clientX - r.left) / r.width) * cut.c.width), y = Math.floor(((e.clientY - r.top) / r.height) * cut.c.height);
+    const { data: d, width: w, height: h } = cut.orig;
+    let sr = 0, sg = 0, sb = 0, n = 0;
+    for (let yy = Math.max(0, y - 2); yy <= Math.min(h - 1, y + 2); yy++) for (let xx = Math.max(0, x - 2); xx <= Math.min(w - 1, x + 2); xx++) {
+      const i = (yy * w + xx) * 4; sr += d[i]; sg += d[i + 1]; sb += d[i + 2]; n++;
+    }
+    if (!n) return;
+    cut.taps.push({ x: Math.min(w - 1, Math.max(0, x)), y: Math.min(h - 1, Math.max(0, y)), rgb: [sr / n, sg / n, sb / n] });
+    cut.history.push({ tap: true });
+    applyCut();
+  });
+  $("#cutout-undo").addEventListener("click", () => {
+    if (!cut || !cut.history.length) return;
+    const last = cut.history.pop();
+    if (last.tap) cut.taps.pop(); else cut.erased = last.erased;
+    applyCut();
+  });
+  $("#cutout-cancel").addEventListener("click", () => { cut = null; $("#cutout").hidden = true; tryStatus(""); });
+  $("#cutout-use").addEventListener("click", async () => {
+    if (!cut) return;
+    const btn = $("#cutout-use");
+    btn.disabled = true; uploading++; tryStatus("Uploading the try-on picture…");
+    renderCut(); // make sure the latest changes are in
+    try {
+      tryOn = await uploadCutout(cut.c);
+      cut = null; $("#cutout").hidden = true; renderTryOn();
+      tryStatus("Try-on picture added ✓ — remember to save the product.");
+    } catch (err) { tryStatus(err.message); }
+    uploading--; btn.disabled = false;
+  });
+
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     const err = $("#editor-error");
     if (uploading) { err.textContent = "Please wait for the photos to finish uploading."; return; }
+    if (cut) { err.textContent = "Finish the try-on picture first — tap “Use this” or “Cancel”."; return; }
     const name = form.name.value.trim(), price = Number(form.price.value);
     if (!name) { err.textContent = "Please give the product a name."; return form.name.focus(); }
     if (!(price >= 0) || form.price.value === "") { err.textContent = "Please enter a price."; return form.price.focus(); }
@@ -209,6 +465,7 @@
       name, category: form.category.value.trim() || "Jewelry", price: Math.round(price),
       oldPrice: form.oldPrice.value ? Math.round(Number(form.oldPrice.value)) : undefined,
       description: form.description.value.trim(), isNew: form.isNew.checked, soldOut: form.soldOut.checked, images: photos,
+      tryOn: tryOn || undefined,
     };
     if (editIndex >= 0) products[editIndex] = p; else products.unshift(p);
     closeEditor(); renderProducts(); save(true);

@@ -60,6 +60,8 @@ window.STORE = {
 //    images      list of photos, first one is the main photo:
 //                ["images/pearl-hoops-1.jpg", "images/pearl-hoops-2.jpg"]
 //                (leave [] to show a placeholder drawing)
+//    tryOn       optional — the piece on a see-through background (PNG) for the "Try it on" button
+//                (earrings, necklaces, rings, bracelets). Easiest: make it in the shop manager.
 //    description short description
 //    isNew       true = appears in "New In"
 //    soldOut     true = shows "Sold out" and can't be added to the bag
@@ -72,6 +74,7 @@ window.PRODUCTS = [
     category: "Earrings",
     price: 499,
     images: [],
+    tryOn: "images/try-on/sample-earrings.png",   // see-through picture for "Try it on"
     description: "Tiny gold-tone huggie hoops with a single freshwater-style pearl. Light enough to sleep in.",
     isNew: true,
   },
@@ -82,6 +85,7 @@ window.PRODUCTS = [
     price: 699,
     oldPrice: 899,
     images: [],
+    tryOn: "images/try-on/sample-necklace.png",   // see-through picture for "Try it on"
     description: "A delicate chain with a minimal letter charm. Make it yours — mention your initial when ordering.",
     isNew: true,
   },
@@ -91,6 +95,7 @@ window.PRODUCTS = [
     category: "Rings",
     price: 349,
     images: [],
+    tryOn: "images/try-on/sample-ring.png",   // see-through picture for "Try it on"
     description: "A slim twisted band made for stacking. Adjustable fit, anti-tarnish finish.",
     isNew: true,
   },
@@ -100,6 +105,7 @@ window.PRODUCTS = [
     category: "Bracelets",
     price: 449,
     images: [],
+    tryOn: "images/try-on/sample-bracelet.png",   // see-through picture for "Try it on"
     description: "A fine chain bracelet with a tiny blue evil-eye charm for everyday good vibes.",
     isNew: true,
   },

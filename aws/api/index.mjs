@@ -168,6 +168,8 @@ async function route(method, path, event, body) {
       const images = (Array.isArray(p.images) ? p.images : []).slice(0, 10).map((u) => text(u, 500)).filter((u) => /^(https:\/\/|images\/)/.test(u));
       const out = { id, name, category: text(p.category, 40) || "Jewelry", price: int(p.price), images, description: text(p.description, 1000), isNew: !!p.isNew, soldOut: !!p.soldOut };
       if (p.oldPrice) out.oldPrice = int(p.oldPrice);
+      const tryOn = text(p.tryOn, 500); // see-through picture for "Try it on"
+      if (/^(https:\/\/|images\/)/.test(tryOn)) out.tryOn = tryOn;
       return out;
     });
     const catalog = JSON.stringify({ updatedAt: new Date().toISOString(), products });

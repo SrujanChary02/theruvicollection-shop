@@ -721,3 +721,75 @@ h2 em { font-style: italic; color: var(--gold-dark); }
 .btn-social svg { width: 20px; height: 20px; flex: none; }
 .or-line { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: .78rem; margin: 4px 0; }
 .or-line::before, .or-line::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+/* ===== Try it on (tryon.js) ===== */
+.btn-tryon { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.btn-tryon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.card-tryon {
+  position: absolute; left: 10px; bottom: 10px; z-index: 1; padding: 5px 9px; border-radius: 999px;
+  background: rgba(251,247,242,.92); color: var(--ink); font-size: .62rem; letter-spacing: .14em; text-transform: uppercase;
+}
+.tryon { position: fixed; inset: 0; z-index: 140; display: grid; place-items: center; padding: 12px; background: rgba(43,36,32,.72); }
+.tryon[hidden] { display: none; }
+.tryon-card {
+  position: relative; background: var(--ivory); width: 100%; max-width: 720px; max-height: calc(100dvh - 24px); overflow: auto;
+  display: flex; flex-direction: column; animation: pop .25s ease;
+}
+.tryon-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 18px 20px 12px; }
+.tryon-head h3 { font-size: 1.5rem; line-height: 1.15; }
+.tryon-head .eyebrow { margin-bottom: .2rem; }
+.tryon-head .modal-close { position: static; }
+.tryon-stage { position: relative; background: #1d1916; min-height: 240px; display: grid; place-items: center; }
+.tryon-canvas { display: block; margin: 0 auto; width: auto; height: auto; max-width: 100%; max-height: calc(100dvh - 230px); touch-action: none; cursor: grab; }
+.tryon-canvas:active { cursor: grabbing; }
+.tryon-video { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.tryon-start { width: 100%; padding: 28px 20px 24px; display: grid; justify-items: center; gap: 12px; text-align: center; background: var(--blush); }
+.tryon-piece {
+  width: 150px; height: 150px; display: grid; place-items: center; border-radius: 50%;
+  background: radial-gradient(circle at 50% 40%, #fff, var(--sand));
+}
+.tryon-piece img { max-width: 72%; max-height: 72%; object-fit: contain; filter: drop-shadow(0 4px 8px rgba(122,90,44,.25)); }
+.tryon-lead { font-family: var(--serif, inherit); font-size: 1.35rem; color: var(--ink); }
+.tryon-choices { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.tryon-choices .btn { padding: 13px 20px; }
+.tryon-private { font-size: .78rem; color: var(--muted); max-width: 34ch; }
+.tryon-msg { position: absolute; left: 12px; right: 12px; bottom: 12px; margin: 0; text-align: center; pointer-events: none; }
+.tryon-msg:not(:empty) { padding: 8px 12px; background: rgba(43,36,32,.78); color: var(--ivory); font-size: .85rem; }
+.tryon-start ~ .tryon-msg:not(:empty) { position: static; margin: 0 16px 16px; }
+.tryon-tools { padding: 12px 20px 18px; display: grid; gap: 10px; }
+.tryon-size { display: flex; align-items: center; gap: 12px; font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; }
+.tryon-size input { flex: 1; accent-color: var(--gold-dark); }
+.tryon-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+.tryon-btns .btn-sm { margin-top: 0; }
+.tryon-tip { font-size: .8rem; color: var(--muted); margin: 0; }
+@media (max-width: 560px) {
+  .tryon { padding: 0; }
+  .tryon-card { max-height: 100dvh; height: 100dvh; }
+  .tryon-stage { flex: 1; }
+  .tryon-canvas { max-height: calc(100dvh - 250px); }
+}
+
+@media (hover: hover) { .card:hover .card-tryon { opacity: 0; } }
+
+/* shop manager: try-on picture */
+.checker {
+  background-color: #fff;
+  background-image: linear-gradient(45deg, #eee 25%, transparent 25%), linear-gradient(-45deg, #eee 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #eee 75%), linear-gradient(-45deg, transparent 75%, #eee 75%);
+  background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+.tryon-edit { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.tryon-thumb { width: 110px; height: 110px; display: grid; place-items: center; border: 1px solid var(--line); overflow: hidden; }
+.tryon-thumb img { max-width: 92%; max-height: 92%; object-fit: contain; }
+.tryon-thumb .muted { font-size: .7rem; text-align: center; padding: 6px; }
+.tryon-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tryon-actions .btn-sm { margin-top: 0; }
+.cutout { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--line); background: #fff; }
+.cutout[hidden] { display: none; }
+.cutout canvas { display: block; margin: 0 auto; width: auto; height: auto; max-width: 100%; max-height: 52vh; cursor: crosshair; touch-action: manipulation; }
+.cutout-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cutout-row label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 200px; font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; }
+.cutout-row input[type=range] { flex: 1; accent-color: var(--gold-dark); }
+.cutout-row .btn-sm { margin-top: 0; }
+.cutout-modes .btn[aria-pressed="true"] { background: var(--ink); color: var(--ivory); }
+.cutout.erasing canvas { cursor: cell; touch-action: none; }

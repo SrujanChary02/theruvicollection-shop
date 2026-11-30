@@ -137,9 +137,20 @@ window.TLL = { ready: new Promise((r) => (markReady = r)) };
     price: num(p.price, 0),
     oldPrice: p.oldPrice ? num(p.oldPrice, undefined) : undefined,
     images: (Array.isArray(p.images) ? p.images : p.image ? [p.image] : []).map(imgLink),
+    tryOn: p.tryOn ? imgLink(p.tryOn) : "",
     soldOut: yes(p.soldOut), isNew: yes(p.isNew), _order: i,
   }));
   const byId = new Map(products.map((p) => [p.id, p]));
+  // "Try it on" (tryon.js, loaded on first tap) for pieces with a see-through try-on picture
+  const canTryOn = (p) => !!p.tryOn && /ear|jhumk|stud|hoop|bali|neck|chain|pendant|choker|haram|mala|locket|brace|bangle|kada|cuff|wrist|ring/i.test(p.category);
+  let tryOnScript = null;
+  const loadTryOn = () => tryOnScript || (tryOnScript = new Promise((done, fail) => {
+    const s = document.createElement("script");
+    s.src = "tryon.js";
+    s.onload = done;
+    s.onerror = () => { tryOnScript = null; fail(new Error("Couldn't load the try-on. Please check your connection.")); };
+    document.head.appendChild(s);
+  }));
 
   // ---------- product images ----------
   // Illustrated "studio" artwork shown until a product has real photos (gold/pearl gradients live in index.html)
@@ -213,7 +224,7 @@ window.TLL = { ready: new Promise((r) => (markReady = r)) };
     const on = wish.has(p.id);
     return `<div class="card-wrap">
       <button type="button" class="card" data-id="${esc(p.id)}" aria-label="${esc(p.name)}, ${esc(money(p.price))}${p.soldOut ? ", sold out" : ""}">
-        <span class="card-img">${thumb(p)}${badge}<span class="card-quick" aria-hidden="true">Quick view</span></span>
+        <span class="card-img">${thumb(p)}${badge}${canTryOn(p) ? '<span class="card-tryon" aria-hidden="true">Try on</span>' : ""}<span class="card-quick" aria-hidden="true">Quick view</span></span>
         <span class="card-cat">${esc(p.category)}</span>
         <span class="card-name">${esc(p.name)}</span>
         <span class="card-price">${priceHtml(p)}</span>
@@ -398,6 +409,7 @@ window.TLL = { ready: new Promise((r) => (markReady = r)) };
       order.href = igDM;
       order.textContent = p.soldOut ? "Notify me on Instagram" : "Ask on Instagram";
     }
+    $("#m-tryon").hidden = !canTryOn(p);
     renderModalWish();
     openDialog(modal, modal.querySelector(".modal-close"));
   }
@@ -638,6 +650,10 @@ window.TLL = { ready: new Promise((r) => (markReady = r)) };
     if (t.closest("#bag-btn")) return openBag();
     if (t.closest("#wish-btn")) { renderWishUI(); return openDialog(wishEl, drawerClose(wishEl)); }
     if (t.closest("#m-add") && current) { addToBag(current.id); return openBag(); }
+    if (t.closest("#m-tryon") && current) {
+      const p = current, b = $("#m-tryon");
+      return loadTryOn().then(() => window.RuviTryOn.open(p, b)).catch((err) => toast(err.message));
+    }
     if (t.closest("#m-wish") && current) return toggleWish(current.id);
     const wAdd = t.closest("[data-wish-add]");
     if (wAdd) { addToBag(wAdd.dataset.wishAdd); return openBag(); }

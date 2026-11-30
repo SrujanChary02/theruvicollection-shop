@@ -61,6 +61,34 @@
           </label>
           <p class="acct-status" id="photo-status" aria-live="polite"></p>
         </div>
+        <div class="field">
+          <span>Try-on picture <span class="optional">(optional — adds “Try it on” for earrings, necklaces, rings and bracelets)</span></span>
+          <div class="tryon-edit">
+            <span class="tryon-thumb checker" id="tryon-thumb"></span>
+            <div class="tryon-actions">
+              <button type="button" class="btn btn-line btn-sm" id="tryon-make">Cut out from main photo</button>
+              <label class="btn btn-line btn-sm">Upload a cut-out<input type="file" id="tryon-input" accept="image/*" hidden /></label>
+              <button type="button" class="link-btn small" id="tryon-remove" hidden>Remove</button>
+            </div>
+          </div>
+          <div class="cutout" id="cutout" hidden>
+            <p class="small" id="cutout-help">Tap any background that's still showing to remove it. Only the jewelry should be left on the checks.</p>
+            <div class="cutout-row cutout-modes" role="group" aria-label="Tool">
+              <button type="button" class="btn btn-line btn-sm" id="cutout-wand" aria-pressed="true">Tap to remove</button>
+              <button type="button" class="btn btn-line btn-sm" id="cutout-eraser" aria-pressed="false">Eraser</button>
+              <button type="button" class="btn btn-line btn-sm" id="cutout-undo">Undo</button>
+            </div>
+            <canvas id="cutout-canvas" class="checker" aria-label="Cut-out preview — tap the background to remove it"></canvas>
+            <div class="cutout-row">
+              <label>Strength <input type="range" id="cutout-strength" min="8" max="90" value="32" /></label>
+            </div>
+            <div class="cutout-row">
+              <button type="button" class="btn btn-dark btn-sm" id="cutout-use">Use this</button>
+              <button type="button" class="btn btn-line btn-sm" id="cutout-cancel">Cancel</button>
+            </div>
+          </div>
+          <p class="acct-status" id="tryon-status" aria-live="polite"></p>
+        </div>
         <p class="acct-status" id="editor-error" role="alert"></p>
         <div class="editor-actions">
           <button type="submit" class="btn btn-dark">Save product</button>
