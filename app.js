@@ -165,7 +165,7 @@ window.TLL = { ready: new Promise((r) => (markReady = r)) };
   }));
   const byId = new Map(products.map((p) => [p.id, p]));
   // "Try it on" (tryon.js, loaded on first tap) for pieces with a see-through try-on picture
-  const canTryOn = (p) => !!p.tryOn && /ear|jhumk|stud|hoop|bali|neck|chain|pendant|choker|haram|mala|locket|brace|bangle|kada|cuff|wrist|ring/i.test(p.category);
+  const canTryOn = (p) => !!p.tryOn && /ear|jhumk|stud|hoop|bali|neck|chain|pendant|choker|haram|mala|locket|mangal|sutra|brace|bangle|kada|cuff|wrist|ring/i.test(p.category);
   let tryOnScript = null;
   const loadTryOn = () => tryOnScript || (tryOnScript = new Promise((done, fail) => {
     const s = document.createElement("script");

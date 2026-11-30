@@ -21,7 +21,7 @@
   function typeOf(category) {
     const c = String(category || "").toLowerCase();
     if (/ear|jhumk|stud|hoop|bali/.test(c)) return "earrings";
-    if (/neck|chain|pendant|choker|haram|mala|locket/.test(c)) return "necklace";
+    if (/neck|chain|pendant|choker|haram|mala|locket|mangal|sutra/.test(c)) return "necklace";
     if (/brace|bangle|kada|cuff|wrist/.test(c)) return "bracelet";
     if (/ring/.test(c)) return "ring";
     return null;

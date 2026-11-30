@@ -110,7 +110,7 @@
   }
 
   // "Try on" — the same try-on customers get (tryon.js, loaded on first use)
-  const canTryOn = (p) => !!p.tryOn && /ear|jhumk|stud|hoop|bali|neck|chain|pendant|choker|haram|mala|locket|brace|bangle|kada|cuff|wrist|ring/i.test(p.category || "");
+  const canTryOn = (p) => !!p.tryOn && /ear|jhumk|stud|hoop|bali|neck|chain|pendant|choker|haram|mala|locket|mangal|sutra|brace|bangle|kada|cuff|wrist|ring/i.test(p.category || "");
   let tryOnScript = null;
   const loadTryOn = () => tryOnScript || (tryOnScript = new Promise((done, fail) => {
     const s = document.createElement("script");
