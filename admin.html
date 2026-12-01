@@ -59,6 +59,17 @@
             <input type="file" id="photo-input" accept="image/*" multiple hidden />
             Add photos
           </label>
+          <button type="button" class="btn btn-line photo-add" id="studio-open">Change background</button>
+          <div class="studio" id="studio" hidden>
+            <p class="small">Pick a photo, then a colour. The jewelry stays exactly as photographed; your original photo is kept and the new one is added. <strong>★</strong> = colours that suit this piece.</p>
+            <div class="studio-photos" id="studio-photos" role="group" aria-label="Photo to restyle"></div>
+            <div class="studio-grid" id="studio-grid" role="group" aria-label="Background colour"></div>
+            <div class="cutout-row">
+              <button type="button" class="btn btn-dark btn-sm" id="studio-add" disabled>Add this photo</button>
+              <button type="button" class="btn btn-line btn-sm" id="studio-main" disabled>Add as main photo</button>
+              <button type="button" class="btn btn-line btn-sm" id="studio-close">Close</button>
+            </div>
+          </div>
           <p class="acct-status" id="photo-status" aria-live="polite"></p>
         </div>
         <div class="field">
@@ -103,6 +114,7 @@
 
   <script src="products.js"></script>
   <script src="auth.js"></script>
+  <script src="studio.js"></script>
   <script src="admin.js"></script>
 </body>
 </html>

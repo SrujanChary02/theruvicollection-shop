@@ -1,0 +1,147 @@
+// The Ruvi Collection — Photo studio
+// Gives a product photo a new background colour while keeping the jewelry exactly as photographed:
+//   • the velvet bust/cloth (dark, colourless) is recoloured, keeping its folds, shading and shadows;
+//   • the wall/curtain/marble behind it (light, plain, touching the photo's edge) becomes a soft backdrop;
+//   • everything else — gold, stones, pearls — is left untouched.
+// Used by the shop manager (admin.js). window.RuviStudio = { COLORS, restyle, suggest }.
+(function () {
+  "use strict";
+  const COLORS = [
+    { id: "ivory", name: "Ivory", hex: "#efe7dc" },
+    { id: "blush", name: "Blush", hex: "#e6c3bd" },
+    { id: "sand", name: "Sand", hex: "#d4bb9c" },
+    { id: "sage", name: "Sage", hex: "#a4b39a" },
+    { id: "dusty-blue", name: "Dusty blue", hex: "#9fb1c4" },
+    { id: "maroon", name: "Maroon", hex: "#5b1d2a" },
+    { id: "emerald", name: "Emerald", hex: "#1d4a3c" },
+    { id: "navy", name: "Navy", hex: "#1c273f" },
+  ];
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+  // Per-pixel analysis shared by restyle() and suggest()
+  function analyse(d, w, h) {
+    const n = w * h, vel = new Float32Array(n), lum = new Float32Array(n), sat = new Float32Array(n);
+    let sum = 0, cnt = 0;
+    for (let i = 0; i < n; i++) {
+      const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+      const L = 0.3 * r + 0.59 * g + 0.11 * b, S = Math.max(r, g, b) - Math.min(r, g, b);
+      lum[i] = L; sat[i] = S;
+      // velvet: dark-to-mid grey and colourless, including the shiny edges of the bust (fades out
+      // smoothly so edges blend); pearls and white stones are brighter than this and stay untouched
+      const v = clamp((152 - L) / 34, 0, 1) * clamp((50 - S) / 18, 0, 1);
+      vel[i] = v;
+      if (v > 0.9) { sum += L; cnt++; }
+    }
+    // wall: plain, not-too-dark pixels connected to the photo's edge without crossing gold
+    const wallLike = (i) => vel[i] < 0.5 && sat[i] < 75 && lum[i] > 70;
+    const wall = new Uint8Array(n), q = new Int32Array(n);
+    let qh = 0, qt = 0;
+    const seed = (i) => { if (!wall[i] && wallLike(i)) { wall[i] = 1; q[qt++] = i; } };
+    for (let x = 0; x < w; x++) { seed(x); seed(n - w + x); }
+    for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
+    while (qh < qt) {
+      const p = q[qh++], x = p % w;
+      if (x > 0) seed(p - 1);
+      if (x < w - 1) seed(p + 1);
+      if (p >= w) seed(p - w);
+      if (p < n - w) seed(p + w);
+    }
+    // swallow the thin dark lines of patterned curtains/walls: grow the wall a few pixels into
+    // anything that isn't gold (scaled to the photo size)
+    const grow = Math.max(2, Math.round(w / 220));
+    for (let step = 0; step < grow; step++) {
+      const add = [];
+      for (let i = 0; i < n; i++) {
+        if (wall[i] || sat[i] >= 75) continue;
+        const x = i % w;
+        if ((x > 0 && wall[i - 1]) || (x < w - 1 && wall[i + 1]) || (i >= w && wall[i - w]) || (i < n - w && wall[i + w])) add.push(i);
+      }
+      for (const i of add) wall[i] = 1;
+    }
+    // a wall area must be big to count (small light bits on the bust are reflections or jewelry)
+    let wallCount = 0;
+    for (let i = 0; i < n; i++) wallCount += wall[i];
+    if (wallCount < n * 0.01) wall.fill(0);
+    return { vel, lum, sat, wall, velLum: cnt ? sum / cnt : 40 };
+  }
+
+  // src: a canvas with the photo. Returns a new canvas with the new background colour.
+  // Pass the result of prepare(src) as `prep` to make several colours of the same photo quickly.
+  function prepare(src) {
+    const w = src.width, h = src.height, d = src.getContext("2d").getImageData(0, 0, w, h).data;
+    return { d, w, h, A: analyse(d, w, h) };
+  }
+  function restyle(src, hex, prep) {
+    const { d, w, h, A } = prep || prepare(src), n = w * h, T = rgb(hex);
+    const darkTarget = 0.3 * T[0] + 0.59 * T[1] + 0.11 * T[2] < 110;
+    // backdrop behind the bust: a lighter (or, for dark colours, slightly lighter) tint with a soft fall-off
+    const mixW = darkTarget ? 0.18 : 0.45, B = T.map((c) => c + (255 - c) * mixW);
+    const out = new ImageData(new Uint8ClampedArray(d), w, h), o = out.data;
+    // soften the wall edge by one pixel so it doesn't look cut out
+    const wallSoft = (i) => {
+      if (A.wall[i]) return 1;
+      const x = i % w; let s = 0;
+      if (x > 0) s += A.wall[i - 1]; if (x < w - 1) s += A.wall[i + 1];
+      if (i >= w) s += A.wall[i - w]; if (i < n - w) s += A.wall[i + w];
+      return s / 8;
+    };
+    for (let i = 0; i < n; i++) {
+      const y = Math.floor(i / w), k = i * 4;
+      const ws = wallSoft(i);
+      let r = d[k], g = d[k + 1], b = d[k + 2];
+      const v = A.vel[i];
+      if (v > 0) {
+        // velvet keeps its own light and shade: brighter folds stay brighter, shadows stay darker
+        // (gentler on light colours, where velvet grain would otherwise look like dust)
+        const f = clamp(A.lum[i] / A.velLum, 0.35, 2.2);
+        const shade = darkTarget ? 0.45 + 0.55 * f : 0.74 + 0.26 * Math.pow(f, 0.8);
+        r += (clamp(T[0] * shade, 0, 255) - r) * v;
+        g += (clamp(T[1] * shade, 0, 255) - g) * v;
+        b += (clamp(T[2] * shade, 0, 255) - b) * v;
+      }
+      if (ws > 0) {
+        const fall = 1.03 - 0.07 * (y / h);
+        r += (clamp(B[0] * fall, 0, 255) - r) * ws;
+        g += (clamp(B[1] * fall, 0, 255) - g) * ws;
+        b += (clamp(B[2] * fall, 0, 255) - b) * ws;
+      }
+      o[k] = r; o[k + 1] = g; o[k + 2] = b;
+    }
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    c.getContext("2d").putImageData(out, 0, 0);
+    return c;
+  }
+
+  // Which colours flatter this piece: looks at the jewelry's stone colours (velvet and wall ignored)
+  function suggest(src, prep) {
+    const { d, w, h, A } = prep || prepare(src);
+    let total = 0, pink = 0, green = 0, blue = 0, white = 0, gold = 0;
+    for (let i = 0; i < w * h; i++) {
+      if (A.vel[i] > 0.3 || A.wall[i]) continue;
+      const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], S = A.sat[i], L = A.lum[i];
+      total++;
+      if (L > 185 && S < 45) { white++; continue; }
+      if (S < 50) continue;
+      const max = Math.max(r, g, b);
+      let hue;
+      if (max === r) hue = ((g - b) / S) * 60; else if (max === g) hue = (2 + (b - r) / S) * 60; else hue = (4 + (r - g) / S) * 60;
+      if (hue < 0) hue += 360;
+      if (hue >= 28 && hue <= 60) gold++;
+      else if (hue > 300 || hue < 18) pink++;
+      else if (hue >= 80 && hue <= 175) green++;
+      else if (hue >= 185 && hue <= 260) blue++;
+    }
+    const share = (x) => (total ? x / total : 0);
+    if (share(blue) > 0.01) return ["ivory", "blush", "sand"];
+    // pink + green stones (kemp / temple style): classic on ivory or emerald
+    if (share(green) > 0.004 && share(pink) > 0.006) return ["ivory", "emerald", "sand"];
+    if (share(pink) > 0.008) return ["sage", "ivory", "navy"];
+    if (share(green) > 0.008) return ["blush", "maroon", "ivory"];
+    if (share(white) > 0.06) return ["maroon", "navy", "emerald"];
+    return ["maroon", "emerald", "blush"];
+  }
+
+  window.RuviStudio = { COLORS, prepare, restyle, suggest };
+})();
