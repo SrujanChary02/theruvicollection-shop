@@ -59,11 +59,28 @@
             <input type="file" id="photo-input" accept="image/*" multiple hidden />
             Add photos
           </label>
-          <button type="button" class="btn btn-line photo-add" id="studio-open">Change background</button>
+          <button type="button" class="btn btn-line photo-add" id="studio-open">Edit photo: background &amp; colour</button>
           <div class="studio" id="studio" hidden>
-            <p class="small">Pick a photo, then a colour. The jewelry stays exactly as photographed; your original photo is kept and the new one is added. <strong>★</strong> = colours that suit this piece.</p>
-            <div class="studio-photos" id="studio-photos" role="group" aria-label="Photo to restyle"></div>
-            <div class="studio-grid" id="studio-grid" role="group" aria-label="Background colour"></div>
+            <p class="small">Pick a photo, a background and adjust the look. The jewelry stays as photographed; your original photo is kept and the new one is added. <strong>★</strong> = colours that suit this piece.</p>
+            <div class="studio-photos" id="studio-photos" role="group" aria-label="Photo to edit"></div>
+            <div class="studio-main">
+              <canvas id="studio-preview" class="studio-preview checker" aria-label="Preview"></canvas>
+              <div class="studio-side">
+                <div class="studio-grid" id="studio-grid" role="group" aria-label="Background"></div>
+                <label class="studio-own">Your own colour <input type="color" id="studio-colour" value="#c9a27a" /></label>
+                <div class="studio-sliders">
+                  <label>Brightness <input type="range" data-adj="brightness" min="-50" max="50" value="0" /></label>
+                  <label>Contrast <input type="range" data-adj="contrast" min="-50" max="50" value="0" /></label>
+                  <label>Warmth <input type="range" data-adj="warmth" min="-50" max="50" value="0" /></label>
+                  <label>Colour <input type="range" data-adj="colour" min="-50" max="50" value="0" /></label>
+                  <label>Sharpness <input type="range" data-adj="sharpness" min="0" max="100" value="0" /></label>
+                </div>
+                <div class="cutout-row">
+                  <button type="button" class="btn btn-dark btn-sm" id="studio-auto">Auto</button>
+                  <button type="button" class="btn btn-line btn-sm" id="studio-reset">Reset</button>
+                </div>
+              </div>
+            </div>
             <div class="cutout-row">
               <button type="button" class="btn btn-dark btn-sm" id="studio-add" disabled>Add this photo</button>
               <button type="button" class="btn btn-line btn-sm" id="studio-main" disabled>Add as main photo</button>

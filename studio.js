@@ -143,5 +143,74 @@
     return ["maroon", "emerald", "blush"];
   }
 
-  window.RuviStudio = { COLORS, prepare, restyle, suggest };
+  // Photo adjustments. o = { brightness, contrast, warmth, colour } each -50..50, sharpness 0..100.
+  // With `prep` (prepare() of the ORIGINAL photo, same size) the jewelry gets the full change and the
+  // velvet/backdrop only a quarter of it, so a chosen background colour stays true.
+  function adjust(src, o = {}, prep) {
+    const A = prep && prep.A;
+    const w = src.width, h = src.height, n = w * h;
+    const d = src.getContext("2d").getImageData(0, 0, w, h).data;
+    const out = new ImageData(w, h), q = out.data;
+    const br = 1 + (o.brightness || 0) / 100, ct = 1 + (o.contrast || 0) / 100;
+    const wm = (o.warmth || 0) * 0.5, st = 1 + (o.colour || 0) / 100, sh = ((o.sharpness || 0) / 100) * 1.6;
+    // sharpening: push each pixel away from a 3×3 blur of its neighbours (separable box blur)
+    let blur = null;
+    if (sh > 0) {
+      const tmp = new Float32Array(n * 3);
+      blur = new Float32Array(n * 3);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const a = y * w + Math.max(0, x - 1), b = y * w + x, c = y * w + Math.min(w - 1, x + 1);
+        for (let k = 0; k < 3; k++) tmp[b * 3 + k] = (d[a * 4 + k] + d[b * 4 + k] + d[c * 4 + k]) / 3;
+      }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const a = Math.max(0, y - 1) * w + x, b = y * w + x, c = Math.min(h - 1, y + 1) * w + x;
+        for (let k = 0; k < 3; k++) blur[b * 3 + k] = (tmp[a * 3 + k] + tmp[b * 3 + k] + tmp[c * 3 + k]) / 3;
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const r0 = d[i * 4], g0 = d[i * 4 + 1], b0 = d[i * 4 + 2];
+      let r = r0, g = g0, b = b0;
+      if (blur) { r += (r - blur[i * 3]) * sh; g += (g - blur[i * 3 + 1]) * sh; b += (b - blur[i * 3 + 2]) * sh; }
+      r *= br; g *= br; b *= br;
+      r = (r - 128) * ct + 128; g = (g - 128) * ct + 128; b = (b - 128) * ct + 128;
+      const L = 0.3 * r + 0.59 * g + 0.11 * b;
+      r = L + (r - L) * st; g = L + (g - L) * st; b = L + (b - L) * st;
+      r += wm; b -= wm;
+      if (A) { // background gets a quarter of the change
+        const k = 1 - 0.75 * Math.max(A.vel[i], A.wall[i]);
+        r = r0 + (r - r0) * k; g = g0 + (g - g0) * k; b = b0 + (b - b0) * k;
+      }
+      q[i * 4] = r; q[i * 4 + 1] = g; q[i * 4 + 2] = b; q[i * 4 + 3] = d[i * 4 + 3];
+    }
+    const c = document.createElement("canvas");
+    c.width = w; c.height = h;
+    c.getContext("2d").putImageData(out, 0, 0);
+    return c;
+  }
+
+  // One-tap improvement for jewelry: bright highlights, a little more contrast and colour,
+  // gold neither brassy nor pale, and crisp detail. Returns settings for adjust().
+  function auto(src) {
+    const { d, w, h, A } = prepare(src);
+    const hist = new Uint32Array(256);
+    let count = 0, goldWarm = 0, goldCount = 0;
+    for (let i = 0; i < w * h; i++) {
+      if (A.vel[i] > 0.3 || A.wall[i]) continue;
+      hist[Math.min(255, Math.round(A.lum[i]))]++; count++;
+      const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2];
+      if (A.sat[i] > 50 && r >= g && g > b) { goldWarm += r - b; goldCount++; }
+    }
+    let p97 = 255;
+    for (let v = 255, seen = 0; v >= 0 && count; v--) { seen += hist[v]; if (seen >= count * 0.03) { p97 = v; break; } }
+    const warm = goldCount ? goldWarm / goldCount : 100;
+    return {
+      brightness: clamp(Math.round((236 / Math.max(90, p97) - 1) * 100), -15, 20),
+      contrast: 10,
+      warmth: warm > 140 ? -8 : warm < 75 ? 8 : 0,
+      colour: 12,
+      sharpness: 35,
+    };
+  }
+
+  window.RuviStudio = { COLORS, prepare, restyle, suggest, adjust, auto };
 })();

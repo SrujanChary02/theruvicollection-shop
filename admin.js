@@ -226,44 +226,75 @@
     $("#photo-status").textContent = `${files.length} photo${files.length === 1 ? "" : "s"} added ✓`;
   });
 
-  // ---------- photo studio: same jewelry, new background colour (studio.js) ----------
+  // ---------- photo studio: new background colour + adjustments, jewelry untouched (studio.js) ----------
   const St = window.RuviStudio;
-  let studio = null; // { photo: index, img, colour id }
+  const NO_ADJ = { brightness: 0, contrast: 0, warmth: 0, colour: 0, sharpness: 0 };
+  let studio = null; // { photo, img, small, prep, tiles: Map(id → canvas), colour, hex, opts }
   const studioStatus = (t) => ($("#photo-status").textContent = t);
   function renderStudioPhotos() {
     $("#studio-photos").innerHTML = photos.map((u, i) =>
       `<button type="button" data-studio-photo="${i}" aria-pressed="${!!studio && studio.photo === i}" aria-label="Photo ${i + 1}"><img src="${esc(u)}" alt="" /></button>`).join("");
   }
+  function studioTile(id, label, canvas) {
+    const b = document.createElement("button");
+    b.type = "button"; b.dataset.studioColour = id; b.setAttribute("aria-pressed", String(studio.colour === id));
+    const thumb = document.createElement("canvas");
+    const k = 160 / canvas.height;
+    thumb.width = Math.round(canvas.width * k); thumb.height = 160;
+    thumb.getContext("2d").drawImage(canvas, 0, 0, thumb.width, thumb.height);
+    b.append(thumb);
+    const l = document.createElement("span"); l.textContent = label; b.append(l);
+    return b;
+  }
+  let previewFrame = 0;
+  function studioPreview() {
+    cancelAnimationFrame(previewFrame);
+    previewFrame = requestAnimationFrame(() => {
+      if (!studio || !studio.small) return;
+      const base = studio.tiles.get(studio.colour) || studio.small;
+      const out = St.adjust(base, studio.opts, studio.prep), pv = $("#studio-preview");
+      pv.width = out.width; pv.height = out.height;
+      pv.getContext("2d").drawImage(out, 0, 0);
+    });
+  }
+  function studioSetSliders() { $$("#studio [data-adj]").forEach((r) => (r.value = studio.opts[r.dataset.adj])); }
+  function studioSelect(id) {
+    studio.colour = id;
+    $$("#studio-grid [data-studio-colour]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.studioColour === id)));
+    studioPreview();
+  }
   async function studioPick(i) {
-    studio = { photo: i, colour: null };
-    renderStudioPhotos();
+    const keepOpts = studio ? studio.opts : { ...NO_ADJ };
+    studio = { photo: i, colour: "original", tiles: new Map(), opts: keepOpts };
+    renderStudioPhotos(); studioSetSliders();
     $("#studio-add").disabled = $("#studio-main").disabled = true;
     const grid = $("#studio-grid");
     grid.innerHTML = '<p class="studio-busy">Making the colours…</p>';
     let img;
     try { img = await loadEditable(photos[i]); } catch (err) { grid.innerHTML = `<p class="studio-busy">${esc(err.message)}</p>`; return; }
     if (!studio || studio.photo !== i) return;
-    const k = Math.min(1, 520 / img.naturalHeight), c = document.createElement("canvas");
+    const k = Math.min(1, 560 / img.naturalHeight), c = document.createElement("canvas");
     c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     await new Promise((r) => setTimeout(r, 30)); // let "Making the colours…" show first
     const prep = St.prepare(c), good = St.suggest(c, prep);
-    studio.img = img;
-    const colours = [...St.COLORS].sort((a, b) => (good.includes(b.id) ? 1 : 0) - (good.includes(a.id) ? 1 : 0));
+    Object.assign(studio, { img, small: c, prep });
+    studio.tiles.set("original", c);
     grid.innerHTML = "";
+    grid.append(studioTile("original", "Original", c));
+    const colours = [...St.COLORS].sort((a, b) => (good.includes(b.id) ? 1 : 0) - (good.includes(a.id) ? 1 : 0));
     for (const col of colours) {
-      const b = document.createElement("button");
-      b.type = "button"; b.dataset.studioColour = col.id; b.setAttribute("aria-pressed", "false");
-      b.append(St.restyle(c, col.hex, prep));
-      const label = document.createElement("span");
-      label.textContent = col.name + (good.includes(col.id) ? " ★" : "");
-      b.append(label);
-      grid.append(b);
+      const t = St.restyle(c, col.hex, prep);
+      studio.tiles.set(col.id, t);
+      grid.append(studioTile(col.id, col.name + (good.includes(col.id) ? " ★" : ""), t));
     }
+    $("#studio-add").disabled = $("#studio-main").disabled = false;
+    studioPreview();
   }
   $("#studio-open").addEventListener("click", () => {
-    if (!photos.length) return studioStatus("Add a photo first, then change its background.");
+    if (!photos.length) return studioStatus("Add a photo first, then edit it.");
     $("#studio").hidden = false;
+    studio = null;
     studioPick(0);
     $("#studio").scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
@@ -272,27 +303,50 @@
     const ph = e.target.closest("[data-studio-photo]");
     if (ph) return studioPick(Number(ph.dataset.studioPhoto));
     const col = e.target.closest("[data-studio-colour]");
-    if (col && studio) {
-      studio.colour = col.dataset.studioColour;
-      $$("#studio-grid [data-studio-colour]").forEach((x) => x.setAttribute("aria-pressed", String(x === col)));
-      $("#studio-add").disabled = $("#studio-main").disabled = false;
-    }
+    if (col && studio && studio.small) studioSelect(col.dataset.studioColour);
   });
+  $("#studio-colour").addEventListener("input", (e) => {
+    if (!studio || !studio.prep) return;
+    const hex = e.target.value, t = St.restyle(studio.small, hex, studio.prep);
+    studio.tiles.set("custom", t); studio.hex = hex;
+    const old = $('#studio-grid [data-studio-colour="custom"]'), tile = studioTile("custom", "Your colour", t);
+    if (old) old.replaceWith(tile); else $("#studio-grid").append(tile);
+    studioSelect("custom");
+  });
+  $("#studio").addEventListener("input", (e) => {
+    const r = e.target.closest("[data-adj]");
+    if (!r || !studio) return;
+    studio.opts[r.dataset.adj] = Number(r.value);
+    studioPreview();
+  });
+  $("#studio-auto").addEventListener("click", () => {
+    if (!studio || !studio.small) return;
+    studio.opts = St.auto(studio.small);
+    studioSetSliders(); studioPreview();
+  });
+  $("#studio-reset").addEventListener("click", () => { if (studio) { studio.opts = { ...NO_ADJ }; studioSetSliders(); studioPreview(); } });
   async function studioSave(asMain) {
-    if (!studio || !studio.colour || !studio.img) return;
-    const col = St.COLORS.find((c) => c.id === studio.colour), img = studio.img;
+    if (!studio || !studio.img) return;
+    const id = studio.colour, col = St.COLORS.find((c) => c.id === id);
+    const hex = id === "custom" ? studio.hex : col && col.hex;
+    const changed = Object.values(studio.opts).some((v) => v);
+    if (id === "original" && !changed) return studioStatus("Pick a background or move a slider first — this photo is already in the product.");
+    const label = id === "original" ? "edited" : id === "custom" ? "your-colour" : col.name.toLowerCase();
     $("#studio-add").disabled = $("#studio-main").disabled = true;
-    uploading++; studioStatus(`Making the ${col.name.toLowerCase()} photo…`);
+    uploading++; studioStatus(`Making the ${label} photo…`);
     try {
-      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
+      const img = studio.img, k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas");
       c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
       await new Promise((r) => setTimeout(r, 30));
-      const out = St.restyle(c, col.hex);
+      const prepFull = St.prepare(c);
+      let out = hex ? St.restyle(c, hex, prepFull) : c;
+      if (changed) out = St.adjust(out, studio.opts, prepFull);
       const { url } = await A.api("/admin/photos", { method: "POST", body: { type: "image/jpeg", data: out.toDataURL("image/jpeg", 0.88).split(",")[1] } });
       if (asMain) photos.unshift(url); else photos.splice(studio.photo + 1, 0, url);
+      if (asMain) studio.photo++;
       renderPhotos(); renderStudioPhotos();
-      studioStatus(`${col.name} photo added ✓ — your original is kept. Remember to save the product.`);
+      studioStatus(`New photo added ✓ — your original is kept. Remember to save the product.`);
     } catch (err) { studioStatus(err.message); }
     uploading--;
     $("#studio-add").disabled = $("#studio-main").disabled = false;
