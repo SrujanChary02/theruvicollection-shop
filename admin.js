@@ -86,6 +86,7 @@
           <span class="admin-actions">
             <button type="button" class="icon-mini" data-move="-1" data-i="${i}" aria-label="Move ${esc(p.name)} up" ${i === 0 ? "disabled" : ""}>↑</button>
             <button type="button" class="icon-mini" data-move="1" data-i="${i}" aria-label="Move ${esc(p.name)} down" ${i === products.length - 1 ? "disabled" : ""}>↓</button>
+            ${(p.images || []).length ? `<button type="button" class="btn btn-line btn-sm" data-studio="${i}">Photo studio</button>` : ""}
             ${canTryOn(p) ? `<button type="button" class="btn btn-line btn-sm" data-try="${i}">Try on</button>` : ""}
             <button type="button" class="btn btn-line btn-sm" data-edit="${i}">Edit</button>
             <button type="button" class="link-btn small" data-delete="${i}">Delete</button>
@@ -126,6 +127,8 @@
     if (t.closest("#add")) return openEditor(-1);
     const tr = t.closest("[data-try]");
     if (tr) return openTryOn(products[Number(tr.dataset.try)], tr);
+    const so = t.closest("[data-studio]");
+    if (so) { openEditor(Number(so.dataset.studio)); $("#studio-open").click(); return; }
     if (t.closest("#import")) {
       products = (window.PRODUCTS || []).map((p) => ({ ...p, id: String(p.id), images: p.images || (p.image ? [p.image] : []) }));
       renderProducts(); save(true); return;

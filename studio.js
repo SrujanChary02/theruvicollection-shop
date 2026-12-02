@@ -33,37 +33,94 @@
       vel[i] = v;
       if (v > 0.9) { sum += L; cnt++; }
     }
-    // wall: plain, not-too-dark pixels connected to the photo's edge without crossing gold
-    const wallLike = (i) => vel[i] < 0.5 && sat[i] < 75 && lum[i] > 70;
-    const wall = new Uint8Array(n), q = new Int32Array(n);
-    let qh = 0, qt = 0;
-    const seed = (i) => { if (!wall[i] && wallLike(i)) { wall[i] = 1; q[qt++] = i; } };
-    for (let x = 0; x < w; x++) { seed(x); seed(n - w + x); }
-    for (let y = 0; y < h; y++) { seed(y * w); seed(y * w + w - 1); }
-    while (qh < qt) {
-      const p = q[qh++], x = p % w;
-      if (x > 0) seed(p - 1);
-      if (x < w - 1) seed(p + 1);
-      if (p >= w) seed(p - w);
-      if (p < n - w) seed(p + w);
-    }
-    // swallow the thin dark lines of patterned curtains/walls: grow the wall a few pixels into
-    // anything that isn't gold (scaled to the photo size)
-    const grow = Math.max(2, Math.round(w / 220));
-    for (let step = 0; step < grow; step++) {
-      const add = [];
-      for (let i = 0; i < n; i++) {
-        if (wall[i] || sat[i] >= 75) continue;
-        const x = i % w;
-        if ((x > 0 && wall[i - 1]) || (x < w - 1 && wall[i + 1]) || (i >= w && wall[i - w]) || (i < n - w && wall[i + w])) add.push(i);
+    const velLum = cnt ? sum / cnt : 40;
+    const q = new Int32Array(n);
+    const flood = (mark, ok, seeds) => { // 4-neighbour flood fill from seeds through pixels where ok(i)
+      let qh = 0, qt = 0;
+      for (const s of seeds) if (!mark[s] && ok(s)) { mark[s] = 1; q[qt++] = s; }
+      while (qh < qt) {
+        const p = q[qh++], x = p % w;
+        const nb = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p >= w ? p - w : -1, p < n - w ? p + w : -1];
+        for (const r of nb) if (r >= 0 && !mark[r] && ok(r)) { mark[r] = 1; q[qt++] = r; }
       }
-      for (const i of add) wall[i] = 1;
+      return qt;
+    };
+    const edge = [];
+    for (let x = 0; x < w; x++) edge.push(x, n - w + x);
+    for (let y = 1; y < h - 1; y++) edge.push(y * w, y * w + w - 1);
+
+    // 1. The bust/cloth = the big patches of velvet (a necklace often splits it into neck and chest)
+    const lab = new Int32Array(n), bust = new Uint8Array(n), sizes = [0];
+    let bustTotal = 0;
+    for (let i = 0; i < n; i++) {
+      if (lab[i] || vel[i] <= 0.5) continue;
+      const id = sizes.length;
+      let qh = 0, qt = 0; lab[i] = id; q[qt++] = i;
+      while (qh < qt) {
+        const p = q[qh++], x = p % w;
+        const nb = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p >= w ? p - w : -1, p < n - w ? p + w : -1];
+        for (const r of nb) if (r >= 0 && !lab[r] && vel[r] > 0.5) { lab[r] = id; q[qt++] = r; }
+      }
+      sizes.push(qt);
+      if (qt >= n * 0.03) bustTotal += qt;
     }
-    // a wall area must be big to count (small light bits on the bust are reflections or jewelry)
-    let wallCount = 0;
-    for (let i = 0; i < n; i++) wallCount += wall[i];
-    if (wallCount < n * 0.01) wall.fill(0);
-    return { vel, lum, sat, wall, velLum: cnt ? sum / cnt : 40 };
+    for (let i = 0; i < n; i++) if (lab[i] && sizes[lab[i]] >= n * 0.03) bust[i] = 1; // smaller dark bits are curtain pattern
+    const wall = new Float32Array(n);
+    const isGold = (i) => sat[i] > 95 && lum[i] > 80 && d[i * 4] > d[i * 4 + 2];
+    if (bustTotal > n * 0.15) {
+      // 2. Behind the bust: on every row, whatever lies left of the bust's leftmost velvet or right of its
+      //    rightmost velvet (and rows above the bust) — curtain, marble, the stand's peg, patterned or not.
+      //    Everything between the bust's edges (the bust and the jewelry on it) stays.
+      const out = new Uint8Array(n);
+      for (let y = 0; y < h; y++) {
+        let x0 = -1, x1 = -1;
+        for (let x = 0; x < w; x++) if (bust[y * w + x]) { if (x0 < 0) x0 = x; x1 = x; }
+        for (let x = 0; x < w; x++) if (x0 < 0 || x < x0 || x > x1) out[y * w + x] = 1;
+      }
+      for (let i = 0; i < n; i++) if (out[i] && isGold(i)) out[i] = 0; // the chain where it crosses the shoulders
+      // the stand's clear peg on top of the bust: plain grey bits touching the backdrop near the top
+      {
+        const top = Math.floor(h * 0.3) * w, peg = (i) => i < top && !out[i] && lum[i] > 125 && sat[i] < 40 && !isGold(i);
+        let qh = 0, qt = 0;
+        for (let i = 0; i < top; i++) if (out[i]) q[qt++] = i;
+        while (qh < qt) {
+          const p = q[qh++], x = p % w;
+          const nb = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p >= w ? p - w : -1, p + w];
+          for (const r of nb) if (r >= 0 && peg(r)) { out[r] = 1; q[qt++] = r; }
+        }
+      }
+      // 3. A soft outline (separable box blur)
+      const rad = Math.max(1, Math.round(w / 500)), tmp = new Float32Array(n);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let s = 0, c = 0;
+        for (let k = -rad; k <= rad; k++) { const xx = x + k; if (xx >= 0 && xx < w) { s += out[y * w + xx]; c++; } }
+        tmp[y * w + x] = s / c;
+      }
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        let s = 0, c = 0;
+        for (let k = -rad; k <= rad; k++) { const yy = y + k; if (yy >= 0 && yy < h) { s += tmp[yy * w + x]; c++; } }
+        wall[y * w + x] = s / c;
+      }
+      for (let i = 0; i < n; i++) if (isGold(i) && !lab[i]) wall[i] = Math.min(wall[i], out[i]);
+      // 4. Dust and lint on the velvet: tiny specks inside the bust become velvet
+      const seen = new Uint8Array(n), maxSpeck = Math.max(4, Math.round(n * 0.00002));
+      for (let i = 0; i < n; i++) {
+        if (seen[i] || out[i] || bust[i]) continue;
+        let qh = 0, qt = 0; seen[i] = 1; q[qt++] = i;
+        while (qh < qt) {
+          const p = q[qh++], x = p % w;
+          const nb = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, p >= w ? p - w : -1, p < n - w ? p + w : -1];
+          for (const r of nb) if (r >= 0 && !seen[r] && !out[r] && !bust[r]) { seen[r] = 1; q[qt++] = r; }
+        }
+        if (qt <= maxSpeck) for (let k = 0; k < qt; k++) { vel[q[k]] = 1; lum[q[k]] = velLum; }
+      }
+    } else {
+      // No big bust in the photo (e.g. jewelry laid on a cloth): plain wall connected to the edge
+      const flat = new Uint8Array(n);
+      const count = flood(flat, (i) => vel[i] < 0.5 && sat[i] < 75 && lum[i] > 70, edge);
+      if (count >= n * 0.01) for (let i = 0; i < n; i++) wall[i] = flat[i];
+    }
+    return { vel, lum, sat, wall, velLum };
   }
 
   // src: a canvas with the photo. Returns a new canvas with the new background colour.
@@ -75,20 +132,12 @@
   function restyle(src, hex, prep) {
     const { d, w, h, A } = prep || prepare(src), n = w * h, T = rgb(hex);
     const darkTarget = 0.3 * T[0] + 0.59 * T[1] + 0.11 * T[2] < 110;
-    // backdrop behind the bust: a lighter (or, for dark colours, slightly lighter) tint with a soft fall-off
-    const mixW = darkTarget ? 0.18 : 0.45, B = T.map((c) => c + (255 - c) * mixW);
+    // backdrop behind the bust: a clearly lighter tint so the bust's shape stands out, with a soft fall-off
+    const mixW = darkTarget ? 0.24 : 0.62, B = T.map((c) => c + (255 - c) * mixW);
     const out = new ImageData(new Uint8ClampedArray(d), w, h), o = out.data;
-    // soften the wall edge by one pixel so it doesn't look cut out
-    const wallSoft = (i) => {
-      if (A.wall[i]) return 1;
-      const x = i % w; let s = 0;
-      if (x > 0) s += A.wall[i - 1]; if (x < w - 1) s += A.wall[i + 1];
-      if (i >= w) s += A.wall[i - w]; if (i < n - w) s += A.wall[i + w];
-      return s / 8;
-    };
     for (let i = 0; i < n; i++) {
       const y = Math.floor(i / w), k = i * 4;
-      const ws = wallSoft(i);
+      const ws = A.wall[i];
       let r = d[k], g = d[k + 1], b = d[k + 2];
       const v = A.vel[i];
       if (v > 0) {
