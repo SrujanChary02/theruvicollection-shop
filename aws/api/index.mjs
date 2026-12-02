@@ -115,7 +115,9 @@ async function route(method, path, event, body) {
     const items = raw.map((i) => {
       const known = catalog.get(String(i.id));
       if (!known) unverified = true;
-      return { id: text(i.id, 40), name: text(known ? known.name : i.name, 120), price: known ? int(known.price) : int(i.price), qty: int(i.qty, 1, 20) };
+      const item = { id: text(i.id, 40), name: text(known ? known.name : i.name, 120), price: known ? int(known.price) : int(i.price), qty: int(i.qty, 1, 20) };
+      if (known && known.code) item.code = known.code;
+      return item;
     });
     const subtotal = items.reduce((s, i) => s + i.price * i.qty, 0);
     const shipping = int(body.shipping ?? 0, 0, 10_000), giftWrap = int(body.giftWrap ?? 0, 0, 10_000);
@@ -168,6 +170,8 @@ async function route(method, path, event, body) {
       const images = (Array.isArray(p.images) ? p.images : []).slice(0, 10).map((u) => text(u, 500)).filter((u) => /^(https:\/\/|images\/)/.test(u));
       const out = { id, name, category: text(p.category, 40) || "Jewelry", price: int(p.price), images, description: text(p.description, 1000), isNew: !!p.isNew, soldOut: !!p.soldOut };
       if (p.oldPrice) out.oldPrice = int(p.oldPrice);
+      const code = text(p.code, 20).toUpperCase().replace(/[^A-Z0-9-]/g, ""); // item number, e.g. MS0101
+      if (code) out.code = code;
       const tryOn = text(p.tryOn, 500); // see-through picture for "Try it on"
       if (/^(https:\/\/|images\/)/.test(tryOn)) out.tryOn = tryOn;
       return out;

@@ -248,7 +248,7 @@ window.TLL = { ready: new Promise((r) => (markReady = r)) };
     return `<div class="card-wrap">
       <button type="button" class="card" data-id="${esc(p.id)}" aria-label="${esc(p.name)}, ${esc(money(p.price))}${p.soldOut ? ", sold out" : ""}">
         <span class="card-img">${thumb(p)}${badge}${canTryOn(p) ? '<span class="card-tryon" aria-hidden="true">Try on</span>' : ""}<span class="card-quick" aria-hidden="true">Quick view</span></span>
-        <span class="card-cat">${esc(p.category)}</span>
+        <span class="card-cat">${esc(p.category)}${p.code ? ` · ${esc(p.code)}` : ""}</span>
         <span class="card-name">${esc(p.name)}</span>
         <span class="card-price">${priceHtml(p)}</span>
       </button>
@@ -283,7 +283,7 @@ window.TLL = { ready: new Promise((r) => (markReady = r)) };
   function matches(p) {
     if (shop.filter === BUDGET ? p.price >= CFG.budgetPrice : shop.filter !== "All" && p.category !== shop.filter) return false;
     if (!shop.q) return true;
-    const hay = `${p.name} ${p.category} ${p.description || ""}`.toLowerCase();
+    const hay = `${p.name} ${p.category} ${p.code || ""} ${p.description || ""}`.toLowerCase();
     return shop.q.split(/\s+/).every((w) => hay.includes(w));
   }
   const sorters = {
@@ -414,6 +414,7 @@ window.TLL = { ready: new Promise((r) => (markReady = r)) };
     current = p;
     buildGallery(p);
     $("#m-cat").textContent = p.category;
+    $("#m-code").textContent = p.code ? `Item no. ${p.code}` : "";
     $("#m-name").textContent = p.name;
     $("#m-price").innerHTML = priceHtml(p);
     $("#m-desc").textContent = p.description || "";
@@ -456,7 +457,7 @@ window.TLL = { ready: new Promise((r) => (markReady = r)) };
   }
   function orderMessage(t) {
     const out = [`Hi ${S.name}! I'd like to order:`, ""];
-    t.lines.forEach((l, i) => out.push(`${i + 1}. ${l.p.name} × ${l.qty} — ${money(l.p.price * l.qty)}`));
+    t.lines.forEach((l, i) => out.push(`${i + 1}. ${l.p.name}${l.p.code ? ` (${l.p.code})` : ""} × ${l.qty} — ${money(l.p.price * l.qty)}`));
     out.push("", `Subtotal: ${money(t.sub)}`, `Shipping: ${t.ship ? money(t.ship) : "Free"}`);
     if (extras.wrap) out.push(`Gift wrap: ${t.gift ? money(t.gift) : "Free"}`);
     out.push(`Total: ${money(t.total)}`);
@@ -478,7 +479,7 @@ window.TLL = { ready: new Promise((r) => (markReady = r)) };
       <li class="bag-item">
         <span class="bag-thumb">${thumb(l.p)}</span>
         <span class="bag-info">
-          <span class="bag-name">${esc(l.p.name)}</span>
+          <span class="bag-name">${esc(l.p.name)}${l.p.code ? ` <span class="bag-code">${esc(l.p.code)}</span>` : ""}</span>
           <span class="bag-price">${money(l.p.price)}</span>
           <span class="qty" role="group" aria-label="Quantity of ${esc(l.p.name)}">
             <button type="button" data-qty="-1" data-id="${esc(l.p.id)}" aria-label="One less">−</button>

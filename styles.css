@@ -817,3 +817,8 @@ h2 em { font-style: italic; color: var(--gold-dark); }
 .studio-sliders { display: grid; gap: 6px; }
 .studio-sliders label { display: grid; grid-template-columns: 92px 1fr; align-items: center; font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; }
 .studio-sliders input { accent-color: var(--gold-dark); }
+
+/* item numbers (MS0101 …) */
+.item-code { font-size: .74rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: -.2rem 0 .6rem; }
+.item-code:empty { display: none; }
+.bag-code { display: block; font-size: .68rem; letter-spacing: .12em; color: var(--muted); }

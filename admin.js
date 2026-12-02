@@ -76,7 +76,7 @@
           <span class="admin-thumb">${p.images && p.images[0] ? `<img src="${esc(p.images[0])}" alt="" loading="lazy" />` : PH}</span>
           <span class="admin-info">
             <strong>${esc(p.name)}</strong>
-            <span class="muted small">${esc(p.category)} · ${money(p.price)}${p.oldPrice ? ` <s>${money(p.oldPrice)}</s>` : ""} · ${(p.images || []).length} photo${(p.images || []).length === 1 ? "" : "s"}</span>
+            <span class="muted small">${p.code ? `<b>${esc(p.code)}</b> · ` : ""}${esc(p.category)} · ${money(p.price)}${p.oldPrice ? ` <s>${money(p.oldPrice)}</s>` : ""} · ${(p.images || []).length} photo${(p.images || []).length === 1 ? "" : "s"}</span>
             <span class="admin-flags">
               <label class="check small"><input type="checkbox" data-flag="isNew" data-i="${i}" ${p.isNew ? "checked" : ""} /> New</label>
               <label class="check small"><input type="checkbox" data-flag="soldOut" data-i="${i}" ${p.soldOut ? "checked" : ""} /> Sold out</label>
@@ -150,6 +150,24 @@
     save();
   });
 
+  // ---------- item numbers: category code + category number + running number (MS0101, CH0201…) ----------
+  const CODE_PREFIX = [[/mangal|sutra/, "MS01"], [/chain|neck|haram|mala|pendant|choker|locket/, "CH02"], [/brace|bangle|kada|cuff/, "BR03"],
+    [/ear|jhumk|stud|hoop|bali/, "ER04"], [/ring/, "RG05"], [/anklet|payal/, "AN06"], [/gift|set/, "GS07"]];
+  function nextCode(category, exceptIndex) {
+    const c = String(category || "").toLowerCase(), hit = CODE_PREFIX.find(([re]) => re.test(c));
+    if (!hit) return "";
+    const pre = hit[1];
+    const used = products.filter((_, i) => i !== exceptIndex).map((p) => p.code || "")
+      .filter((x) => x.startsWith(pre)).map((x) => parseInt(x.slice(pre.length), 10) || 0);
+    return pre + String(Math.max(0, ...used) + 1).padStart(2, "0");
+  }
+  let codeAuto = true; // the number follows the category until the owner types their own
+  $("#editor-form").addEventListener("input", (e) => {
+    const f = $("#editor-form");
+    if (e.target.name === "code") codeAuto = !e.target.value.trim();
+    if (e.target.name === "category" && codeAuto) f.code.value = nextCode(f.category.value, editIndex);
+  });
+
   // ---------- product editor ----------
   const editor = $("#editor"), form = $("#editor-form");
   let editIndex = -1, photos = [], uploading = 0;
@@ -166,6 +184,7 @@
     const p = i >= 0 ? products[i] : { name: "", category: "", price: "", oldPrice: "", description: "", isNew: true, soldOut: false, images: [] };
     $("#editor-title").textContent = i >= 0 ? "Edit product" : "Add a product";
     form.name.value = p.name; form.category.value = p.category; form.price.value = p.price;
+    form.code.value = p.code || ""; codeAuto = !p.code;
     form.oldPrice.value = p.oldPrice || ""; form.description.value = p.description || "";
     form.isNew.checked = !!p.isNew; form.soldOut.checked = !!p.soldOut;
     photos = [...(p.images || [])];
@@ -621,6 +640,7 @@
     const p = {
       id: editIndex >= 0 ? products[editIndex].id : "p" + Date.now().toString(36),
       name, category: form.category.value.trim() || "Jewelry", price: Math.round(price),
+      code: form.code.value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "") || undefined,
       oldPrice: form.oldPrice.value ? Math.round(Number(form.oldPrice.value)) : undefined,
       description: form.description.value.trim(), isNew: form.isNew.checked, soldOut: form.soldOut.checked, images: photos,
       tryOn: tryOn || undefined,
@@ -660,7 +680,7 @@
           <div class="order-top"><span class="order-no">${esc(o.number)}</span><span class="muted small">${esc(when(o.createdAt))}</span></div>
           <p><strong>${esc(o.name || "No name")}</strong> · ${esc(o.email)}${phone ? ` · <a href="https://wa.me/${phone}" target="_blank" rel="noopener">${esc(o.phone)}</a>` : ""}</p>
           ${o.address ? `<p class="muted small">${esc(o.address)}</p>` : ""}
-          <ul class="order-items">${o.items.map((i) => `<li>${esc(i.name)} × ${i.qty} — ${money(i.price * i.qty)}</li>`).join("")}</ul>
+          <ul class="order-items">${o.items.map((i) => `<li>${esc(i.name)}${i.code ? ` (${esc(i.code)})` : ""} × ${i.qty} — ${money(i.price * i.qty)}</li>`).join("")}</ul>
           <p>Total <strong>${money(o.total)}</strong>${o.giftWrap ? " · gift wrapped" : ""}${o.shipping ? ` · shipping ${money(o.shipping)}` : " · free shipping"}</p>
           ${o.giftNote ? `<p class="muted small">Gift note: “${esc(o.giftNote)}”</p>` : ""}
           ${o.unverifiedPrices ? `<p class="acct-status">Some prices couldn't be checked against your product list — double-check this order.</p>` : ""}

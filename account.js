@@ -79,7 +79,7 @@
       <div class="order-card">
         <div class="order-top"><span class="order-no">${esc(o.number)}</span>${statusPill(o.status)}</div>
         <div class="muted small">${esc(when(o.createdAt))}</div>
-        <ul class="order-items">${o.items.map((i) => `<li>${esc(i.name)} × ${i.qty}</li>`).join("")}</ul>
+        <ul class="order-items">${o.items.map((i) => `<li>${esc(i.name)}${i.code ? ` (${esc(i.code)})` : ""} × ${i.qty}</li>`).join("")}</ul>
         <strong>${money(o.total)}</strong>
       </div>`).join("");
   }

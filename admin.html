@@ -41,6 +41,7 @@
       <form id="editor-form" class="editor-form" novalidate>
         <h3 id="editor-title">Add a product</h3>
         <label class="field"><span>Name *</span><input name="name" required maxlength="120" /></label>
+        <label class="field"><span>Product ID <span class="optional">(item number — fills itself from the category, e.g. MS0101)</span></span><input name="code" maxlength="20" autocapitalize="characters" placeholder="e.g. MS0101" /></label>
         <div class="editor-row">
           <label class="field"><span>Category</span><input name="category" list="cat-list" maxlength="40" placeholder="Earrings" /></label>
           <datalist id="cat-list"></datalist>
