@@ -173,6 +173,14 @@ async function route(method, path, event, body) {
       return out;
     });
     const catalog = JSON.stringify({ updatedAt: new Date().toISOString(), products });
+    // keep the previous list (backups/ isn't served to the public) so a mistaken save can be undone
+    try {
+      const prev = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: "catalog/products.json" }));
+      await s3.send(new PutObjectCommand({
+        Bucket: BUCKET, Key: `backups/catalog-${new Date().toISOString().replace(/[:.]/g, "-")}.json`,
+        ContentType: "application/json", Body: await prev.Body.transformToString(),
+      }));
+    } catch (e) { if (e.name !== "NoSuchKey") console.warn("catalog backup failed", e); }
     await Promise.all([
       s3.send(new PutObjectCommand({
         Bucket: BUCKET, Key: "catalog/products.json", ContentType: "application/json",

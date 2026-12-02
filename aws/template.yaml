@@ -288,7 +288,7 @@ Resources:
                 Resource: [!GetAtt DataTable.Arn, !Sub "${DataTable.Arn}/index/*"]
               - Effect: Allow
                 Action: [s3:GetObject, s3:PutObject]
-                Resource: [!Sub "${MediaBucket.Arn}/catalog/*", !Sub "${MediaBucket.Arn}/photos/*"]
+                Resource: [!Sub "${MediaBucket.Arn}/catalog/*", !Sub "${MediaBucket.Arn}/photos/*", !Sub "${MediaBucket.Arn}/backups/*"]
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !GetAtt MediaBucket.Arn

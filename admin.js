@@ -63,9 +63,8 @@
     const el = $("#tab-products");
     const banner = products.length ? "" : `
       <div class="admin-note">
-        <p><strong>Your shop is still showing the sample products from products.js.</strong>
-        Add your first product here and the shop switches to the products you manage on this page.</p>
-        <button type="button" class="btn btn-line btn-sm" id="import">Start from the ${(window.PRODUCTS || []).length} sample products instead</button>
+        <p><strong>No products yet.</strong> Tap “+ Add product” to add your first piece.
+        (Every save is backed up, so a lost list can be brought back — just ask.)</p>
       </div>`;
     el.innerHTML = `${banner}
       <div class="admin-bar">
@@ -129,10 +128,6 @@
     if (tr) return openTryOn(products[Number(tr.dataset.try)], tr);
     const so = t.closest("[data-studio]");
     if (so) { openEditor(Number(so.dataset.studio)); $("#studio-open").click(); return; }
-    if (t.closest("#import")) {
-      products = (window.PRODUCTS || []).map((p) => ({ ...p, id: String(p.id), images: p.images || (p.image ? [p.image] : []) }));
-      renderProducts(); save(true); return;
-    }
     const ed = t.closest("[data-edit]");
     if (ed) return openEditor(Number(ed.dataset.edit));
     const del = t.closest("[data-delete]");
