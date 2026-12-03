@@ -66,6 +66,16 @@ async function putData(pk, sk, data, extra = {}) {
 }
 const fromItem = (it) => ({ ...JSON.parse(it.data.S), status: it.status?.S || "new", pk: it.pk.S, sk: it.sk.S });
 
+async function readCosts() {
+  try {
+    const r = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: "private/costs.json" }));
+    return JSON.parse(await r.Body.transformToString()) || {};
+  } catch (e) {
+    if (e.name === "NoSuchKey") return {};
+    throw e;
+  }
+}
+
 async function readCatalog() {
   try {
     const r = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: "catalog/products.json" }));
@@ -155,7 +165,8 @@ async function route(method, path, event, body) {
   }
 
   if (method === "GET" && path === "/admin/products") {
-    return { products: await readCatalog() };
+    const costs = await readCosts();
+    return { products: (await readCatalog()).map((p) => (costs[p.id] != null ? { ...p, cost: costs[p.id] } : p)) };
   }
 
   if (method === "PUT" && path === "/admin/products") {
@@ -176,6 +187,10 @@ async function route(method, path, event, body) {
       if (/^(https:\/\/|images\/)/.test(tryOn)) out.tryOn = tryOn;
       return out;
     });
+    // what the owner paid stays private (private/ isn't served to the public)
+    const costs = {};
+    body.products.forEach((p, i) => { const c = Number(p.cost); if (p.cost !== "" && p.cost != null && c >= 0) costs[products[i].id] = Math.round(c); });
+    await s3.send(new PutObjectCommand({ Bucket: BUCKET, Key: "private/costs.json", ContentType: "application/json", Body: JSON.stringify(costs) }));
     const catalog = JSON.stringify({ updatedAt: new Date().toISOString(), products });
     // keep the previous list (backups/ isn't served to the public) so a mistaken save can be undone
     try {

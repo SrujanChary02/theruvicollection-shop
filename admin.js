@@ -76,7 +76,7 @@
           <span class="admin-thumb">${p.images && p.images[0] ? `<img src="${esc(p.images[0])}" alt="" loading="lazy" />` : PH}</span>
           <span class="admin-info">
             <strong>${esc(p.name)}</strong>
-            <span class="muted small">${p.code ? `<b>${esc(p.code)}</b> · ` : ""}${esc(p.category)} · ${money(p.price)}${p.oldPrice ? ` <s>${money(p.oldPrice)}</s>` : ""} · ${(p.images || []).length} photo${(p.images || []).length === 1 ? "" : "s"}</span>
+            <span class="muted small">${p.code ? `<b>${esc(privateCode(p.code, p.cost))}</b> · ` : ""}${esc(p.category)} · ${money(p.price)}${p.oldPrice ? ` <s>${money(p.oldPrice)}</s>` : ""} · ${(p.images || []).length} photo${(p.images || []).length === 1 ? "" : "s"}</span>
             <span class="admin-flags">
               <label class="check small"><input type="checkbox" data-flag="isNew" data-i="${i}" ${p.isNew ? "checked" : ""} /> New</label>
               <label class="check small"><input type="checkbox" data-flag="soldOut" data-i="${i}" ${p.soldOut ? "checked" : ""} /> Sold out</label>
@@ -161,11 +161,18 @@
       .filter((x) => x.startsWith(pre)).map((x) => parseInt(x.slice(pre.length), 10) || 0);
     return pre + String(Math.max(0, ...used) + 1).padStart(2, "0");
   }
+  // The owner's own code puts what they paid after the letters: MS0111 + ₹36 → MS360111 (customers see MS0111)
+  const privateCode = (code, cost) => (code && cost != null && cost !== "" ? code.slice(0, 2) + Math.round(Number(cost)) + code.slice(2) : code || "");
+  function showPrivateCode() {
+    const f = $("#editor-form"), c = privateCode(f.code.value.trim().toUpperCase(), f.cost.value);
+    $("#private-code").textContent = c && f.cost.value !== "" ? `Your item code (with cost): ${c} · customers see ${f.code.value.trim().toUpperCase()}` : "";
+  }
   let codeAuto = true; // the number follows the category until the owner types their own
   $("#editor-form").addEventListener("input", (e) => {
     const f = $("#editor-form");
     if (e.target.name === "code") codeAuto = !e.target.value.trim();
     if (e.target.name === "category" && codeAuto) f.code.value = nextCode(f.category.value, editIndex);
+    if (["code", "cost", "category"].includes(e.target.name)) showPrivateCode();
   });
 
   // ---------- product editor ----------
@@ -185,6 +192,7 @@
     $("#editor-title").textContent = i >= 0 ? "Edit product" : "Add a product";
     form.name.value = p.name; form.category.value = p.category; form.price.value = p.price;
     form.code.value = p.code || ""; codeAuto = !p.code;
+    form.cost.value = p.cost != null ? p.cost : ""; showPrivateCode();
     form.oldPrice.value = p.oldPrice || ""; form.description.value = p.description || "";
     form.isNew.checked = !!p.isNew; form.soldOut.checked = !!p.soldOut;
     photos = [...(p.images || [])];
@@ -641,6 +649,7 @@
       id: editIndex >= 0 ? products[editIndex].id : "p" + Date.now().toString(36),
       name, category: form.category.value.trim() || "Jewelry", price: Math.round(price),
       code: form.code.value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, "") || undefined,
+      cost: form.cost.value !== "" ? Math.round(Number(form.cost.value)) : undefined,
       oldPrice: form.oldPrice.value ? Math.round(Number(form.oldPrice.value)) : undefined,
       description: form.description.value.trim(), isNew: form.isNew.checked, soldOut: form.soldOut.checked, images: photos,
       tryOn: tryOn || undefined,

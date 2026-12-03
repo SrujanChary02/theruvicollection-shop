@@ -42,6 +42,8 @@
         <h3 id="editor-title">Add a product</h3>
         <label class="field"><span>Name *</span><input name="name" required maxlength="120" /></label>
         <label class="field"><span>Product ID <span class="optional">(item number — fills itself from the category, e.g. MS0101)</span></span><input name="code" maxlength="20" autocapitalize="characters" placeholder="e.g. MS0101" /></label>
+        <label class="field"><span>Your cost (₹) <span class="optional">(private — only in your sheet and here; adds the cost to your item code)</span></span><input name="cost" type="number" inputmode="numeric" min="0" step="1" placeholder="what you paid" /></label>
+        <p class="small muted" id="private-code" aria-live="polite"></p>
         <div class="editor-row">
           <label class="field"><span>Category</span><input name="category" list="cat-list" maxlength="40" placeholder="Earrings" /></label>
           <datalist id="cat-list"></datalist>
